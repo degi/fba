@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eff6e9">
+  <title>FBA | Tree branches</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="FBA home">
+        <span class="brand-mark" aria-hidden="true">F</span>
+        <span><strong>FBA</strong><small>Functional Branch Analysis</small></span>
+      </a>
+      <nav class="page-tabs" role="tablist" aria-label="Application pages">
+        <button class="page-tab is-active" id="page-tab-tree" type="button" role="tab" aria-selected="true" aria-controls="page-single-tree">Single tree branches</button>
+        <button class="page-tab" id="page-tab-allometric" type="button" role="tab" aria-selected="false" aria-controls="page-allometric">Allometric model</button>
+        <button class="page-tab" id="page-tab-docs" type="button" role="tab" aria-selected="false" aria-controls="page-docs">Documentation</button>
+      </nav>
+    </header>
+
+    <section class="page-panel" id="page-single-tree" role="tabpanel" aria-labelledby="page-tab-tree">
+    <section class="workspace">
+      <aside class="sidebar">
+        <div class="eyebrow">3D EXPLORER</div>
+        <h1>Tree branches</h1>
+        <p class="intro">Explore a simulated branch structure in three dimensions. Drag to orbit, scroll to zoom, and right-drag to pan.</p>
+
+        <section class="control-section">
+          <div class="section-heading">Branches generator <span class="step-number">01</span></div>
+          <div class="generator-fields">
+            <label for="species-select">Species library
+              <select id="species-select">
+                <option value="Default" selected>Default</option>
+                <option value="Teak">Teak</option>
+                <option value="Acacia">Acacia</option>
+                <option value="Mahogany">Mahogany</option>
+              </select>
+            </label>
+            <label for="dbh-input">Tree diameter (cm)
+              <input id="dbh-input" type="number" min="2" max="200" step="0.1" value="20">
+            </label>
+          </div>
+          <p class="library-note">Choose Default or a species library, then modify any FBA parameter before generating a shoot.</p>
+          <button class="parameters-button" id="open-parameters" type="button">Modify FBA parameters <span id="parameter-count">Default</span></button>
+          <div class="seed-options">
+            <label class="seed-toggle" for="use-random-seed">
+              <input id="use-random-seed" type="checkbox">
+              <span>Use random seed</span>
+            </label>
+            <label class="seed-input-label" for="random-seed-input">Seed
+              <input id="random-seed-input" type="number" step="1" value="42">
+            </label>
+          </div>
+          <button class="generate-button" id="generate-tree" type="button">Generate with FBA</button>
+          <div class="generator-error" id="generator-error" role="alert" hidden></div>
+        </section>
+
+        <section class="control-section">
+          <div class="section-heading">Tree profile modifier <span class="step-number">02</span></div>
+          <fieldset class="orientation-panel">
+            <legend>Branch orientation</legend>
+            <p>Edits reorient the current branches without changing their lengths or connections. Angles must be between 0 and 90 degrees.</p>
+            <div class="orientation-fields">
+              <label for="plagio-max-angle">Plagiotropic maximum angle
+                <input id="plagio-max-angle" name="plagio_max_angle" type="number" min="0" max="90" step="any" value="60" required>
+              </label>
+              <label for="twig-angle">Twig angle
+                <input id="twig-angle" name="twig_angle" type="number" min="0" max="90" step="any" value="60" required>
+              </label>
+              <label for="ortho-bending-angle">Orthotropic bending angle
+                <input id="ortho-bending-angle" name="ortho_bending_angle" type="number" min="0" max="90" step="any" value="5" required>
+              </label>
+              <label for="bending-var-angle">Bending variation angle
+                <input id="bending-var-angle" name="bending_var_angle" type="number" min="0" max="90" step="any" value="5" required>
+              </label>
+            </div>
+            <div class="generator-error" id="orientation-error" role="alert" hidden></div>
+          </fieldset>
+          <label class="leaf-toggle" for="show-leaves">
+            <input id="show-leaves" type="checkbox" checked>
+            <span>Show leaves <small>(rounded FinStruc count)</small></span>
+          </label>
+          <label class="leaf-size-field" for="leaf-size">
+            <span>Average leaf length (cm)</span>
+            <input id="leaf-size" type="number" min="1" max="100" step="1" value="10" required>
+          </label>
+          <button class="display-settings-button" id="open-display-settings" type="button">Rendering settings</button>
+        </section>
+
+      </aside>
+
+      <section class="viewer-panel" aria-label="Interactive 3D branch visualization">
+        <div class="viewer-heading">
+          <div><span class="eyebrow">MODEL PREVIEW</span><h2>Branch structure</h2></div>
+          <div class="view-tabs" role="tablist" aria-label="Branch data view">
+            <button class="view-tab is-active" id="view-3d" type="button" role="tab" aria-selected="true" aria-controls="three-d-view">3D view</button>
+            <button class="view-tab" id="view-table" type="button" role="tab" aria-selected="false" aria-controls="table-view">Branch table</button>
+          </div>
+        </div>
+        <div class="view-content" id="three-d-view" role="tabpanel" aria-labelledby="view-3d">
+          <div class="canvas-wrap">
+            <canvas id="render-canvas" aria-label="Interactive 3D tree branches"></canvas>
+            <section class="tree-metrics" id="tree-metrics" aria-live="polite" hidden>
+              <header class="tree-metrics-header">
+                <div>
+                  <h3>Tree summary</h3>
+                </div>
+                <div class="tree-metrics-header-actions">
+                  <button class="summary-pin-button" id="tree-metrics-pin" type="button" aria-label="Pin tree summary" aria-pressed="false" title="Pin summary">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 12V4l1-1V2H7v1l1 1v8l-2 2v2h5v6h2v-6h5v-2z"/></svg>
+                  </button>
+                </div>
+              </header>
+              <div class="tree-metrics-error" id="tree-metrics-error" role="alert" hidden></div>
+              <div class="tree-metrics-groups">
+                <section class="tree-metrics-group" aria-labelledby="metric-group-structure">
+                  <h4 id="metric-group-structure">Structure</h4>
+                  <dl class="tree-metrics-grid">
+                    <div><dt>Tree diameter</dt><dd id="tree-metrics-dbh">—</dd></div>
+                    <div><dt>Rendered segments</dt><dd id="segment-count">—</dd></div>
+                    <div><dt>Rendered leaves</dt><dd id="terminal-count">—</dd></div>
+                    <div><dt>Rendered tree height</dt><dd id="tree-height">—</dd></div>
+                    <div><dt>Mean simulated segments</dt><dd id="metric-number-of-links">—</dd></div>
+                    <div><dt>Mean branch length (m)</dt><dd id="metric-total-length">—</dd></div>
+                  </dl>
+                </section>
+                <section class="tree-metrics-group" aria-labelledby="metric-group-mass">
+                  <h4 id="metric-group-mass">Mass</h4>
+                  <dl class="tree-metrics-grid">
+                    <div><dt>Total modeled mass (kg)</dt><dd id="metric-total-weight">—</dd></div>
+                    <div><dt>Leaf mass (kg)</dt><dd id="metric-leaf-weight">—</dd></div>
+                    <div><dt>Twig mass (kg)</dt><dd id="metric-twig-weight">—</dd></div>
+                    <div><dt>Branch mass (kg)</dt><dd id="metric-branch-weight">—</dd></div>
+                    <div><dt>Wood mass (kg)</dt><dd id="metric-wood-weight">—</dd></div>
+                    <div><dt>Leaf mass share (%)</dt><dd id="metric-leaf-weight-ratio">—</dd></div>
+                  </dl>
+                </section>
+                <section class="tree-metrics-group" aria-labelledby="metric-group-variation">
+                  <h4 id="metric-group-variation">Variation across simulations</h4>
+                  <dl class="tree-metrics-grid">
+                    <div><dt>Segment count CV (%)</dt><dd id="metric-cv-links">—</dd></div>
+                    <div><dt>Branch length CV (%)</dt><dd id="metric-cv-length">—</dd></div>
+                    <div><dt>Total mass CV (%)</dt><dd id="metric-cv-weight">—</dd></div>
+                  </dl>
+                </section>
+                <section class="tree-metrics-group" aria-labelledby="metric-group-crown">
+                  <h4 id="metric-group-crown">Foliage and crown</h4>
+                  <dl class="tree-metrics-grid">
+                    <div><dt>Leaf area (m²)</dt><dd id="metric-leaf-area">—</dd></div>
+                    <div><dt>Minimum crown radius (cm)</dt><dd id="metric-min-crown-radius">—</dd></div>
+                  </dl>
+                </section>
+              </div>
+            </section>
+            <div class="loading-state" id="loading-state"><span class="loader"></span><span>Building branch structure…</span></div>
+            <div class="error-state" id="error-state" role="alert" hidden></div>
+            <button class="summary-show-button" id="tree-metrics-show" type="button" aria-label="Show tree summary info" aria-expanded="false" aria-controls="tree-metrics" title="Show tree summary info" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></svg>
+              <span>Tree summary info</span>
+            </button>
+            <button class="reset-view-button" id="reset-view" type="button" aria-label="Reset view" title="Reset view">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 6.4M3 4v7h7"/></svg>
+            </button>
+            <button class="auto-rotate-button" id="auto-rotate-view" type="button" aria-label="Start continuous rotation" aria-pressed="false" title="Start continuous rotation">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18.5 7.5A7.5 7.5 0 0 0 5 8M5.5 16.5A7.5 7.5 0 0 0 19 16"/>
+                <path d="M4 5.5V9h3.5M20 18.5V15h-3.5"/>
+                <path d="m12 8.5 3.5 2-3.5 2-3.5-2 3.5-2ZM8.5 10.5v4l3.5 2 3.5-2v-4M12 12.5v4"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <section class="table-view" id="table-view" role="tabpanel" aria-labelledby="view-table" hidden>
+          <div class="table-toolbar">
+            <label class="table-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="table-search" type="search" placeholder="Search branch data…" autocomplete="off" aria-label="Search branch data">
+            </label>
+            <div class="table-actions">
+              <span class="table-count" id="table-count">0 rows</span>
+              <span class="table-source" id="table-source">Generating tree…</span>
+              <label class="table-action-button" for="file-input">Upload TSV</label>
+              <input id="file-input" type="file" accept=".txt,.tsv,text/plain,text/tab-separated-values">
+              <button class="table-action-button" id="download-table" type="button" disabled>Download TSV</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="branch-table">
+              <thead id="table-head"></thead>
+              <tbody id="table-body"></tbody>
+            </table>
+            <div class="table-empty" id="table-empty" hidden>No matching branches found.</div>
+          </div>
+          <div class="table-pagination">
+            <span id="page-status">Page 1 of 1</span>
+            <div>
+              <button class="page-button" id="previous-page" type="button" disabled>Previous</button>
+              <button class="page-button" id="next-page" type="button" disabled>Next</button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </section>
+    </section>
+
+    <section class="page-panel" id="page-allometric" role="tabpanel" aria-labelledby="page-tab-allometric" hidden>
+      <section class="workspace allometric-workspace">
+        <aside class="sidebar">
+          <div class="eyebrow">ALLOMETRY</div>
+          <h1>Allometric model</h1>
+          <p class="intro">Simulate branch architectures across a range of stem diameters and fit log-log allometric relationships.</p>
+
+          <section class="control-section">
+            <div class="section-heading">Simulation setup <span class="step-number">01</span></div>
+            <div class="generator-fields">
+              <label for="allo-species-select">Species library
+                <select id="allo-species-select">
+                  <option value="Default" selected>Default</option>
+                  <option value="Teak">Teak</option>
+                  <option value="Acacia">Acacia</option>
+                  <option value="Mahogany">Mahogany</option>
+                </select>
+              </label>
+              <label for="allo-mode-select">Component
+                <select id="allo-mode-select">
+                  <option value="1" selected>Shoot</option>
+                  <option value="0">Root</option>
+                </select>
+              </label>
+              <label for="allo-dlow">Lowest DBH (cm)
+                <input id="allo-dlow" type="number" min="2" max="200" step="0.5" value="2">
+              </label>
+              <label for="allo-dhigh">Highest DBH (cm)
+                <input id="allo-dhigh" type="number" min="2" max="200" step="0.5" value="50">
+              </label>
+              <label for="allo-ndstep">DBH steps
+                <input id="allo-ndstep" type="number" min="1" max="50" step="1" value="10">
+              </label>
+              <label for="allo-ncal">Iterations / step
+                <input id="allo-ncal" type="number" min="1" max="100" step="1" value="10">
+              </label>
+            </div>
+            <label class="leaf-toggle" for="allo-logstep">
+              <input id="allo-logstep" type="checkbox" checked>
+              <span>Logarithmic DBH spacing</span>
+            </label>
+            <div class="seed-options">
+              <label class="seed-toggle" for="allo-use-seed">
+                <input id="allo-use-seed" type="checkbox" checked>
+                <span>Use random seed</span>
+              </label>
+              <label class="seed-input-label" for="allo-seed-input">Seed
+                <input id="allo-seed-input" type="number" step="1" value="42">
+              </label>
+            </div>
+            <button class="parameters-button" id="allo-open-parameters" type="button">Modify FBA parameters <span id="allo-parameter-count">Default</span></button>
+            <button class="generate-button" id="allo-run-button" type="button">Run allometric model</button>
+            <div class="allo-progress" id="allo-progress" hidden>
+              <div class="allo-progress-bar"><span id="allo-progress-fill"></span></div>
+              <small id="allo-progress-label">Preparing…</small>
+            </div>
+            <div class="generator-error" id="allo-error" role="alert" hidden></div>
+          </section>
+        </aside>
+
+        <section class="viewer-panel" aria-label="Allometric simulation results">
+          <div class="viewer-heading">
+            <div><span class="eyebrow">SIMULATION OUTPUT</span><h2 id="allo-plot-title">Log-log allometry</h2></div>
+            <div class="view-tabs" role="tablist" aria-label="Allometric data view">
+              <button class="view-tab is-active" id="allo-view-chart" type="button" role="tab" aria-selected="true" aria-controls="allo-chart-panel">Chart &amp; equations</button>
+              <button class="view-tab" id="allo-view-table" type="button" role="tab" aria-selected="false" aria-controls="allo-table-panel">Simulation table</button>
+            </div>
+          </div>
+
+          <div class="allo-content" id="allo-chart-panel" role="tabpanel" aria-labelledby="allo-view-chart">
+            <div class="allo-chart-card">
+              <div class="allo-chart-legend" id="allo-chart-legend" hidden></div>
+              <div class="allo-chart-stage" id="allo-chart-stage">
+                <div class="allo-empty-state" id="allo-empty-state">Choose a diameter range and click <strong>Run allometric model</strong> to generate log-log curves and fitted allometric parameters.</div>
+                <svg class="allo-chart-svg" id="allo-chart-svg" role="img" aria-label="Allometric log-log chart" hidden></svg>
+                <div class="allo-tooltip" id="allo-tooltip" hidden></div>
+              </div>
+            </div>
+            <section class="allo-summary-section" aria-labelledby="allo-summary-heading">
+              <div class="allo-summary-heading">
+                <h3 id="allo-summary-heading">Fitted allometric parameters</h3>
+                <span class="table-source" id="allo-run-source">No simulation yet</span>
+              </div>
+              <div class="generator-error" id="allo-summary-error" role="alert" hidden></div>
+              <div class="allo-summary-grid" id="allo-summary-grid"></div>
+            </section>
+          </div>
+
+          <section class="table-view" id="allo-table-panel" role="tabpanel" aria-labelledby="allo-view-table" hidden>
+            <div class="table-toolbar">
+              <span class="table-count" id="allo-table-count">0 rows</span>
+              <div class="table-actions">
+                <button class="table-action-button" id="allo-download-table" type="button" disabled>Download TSV</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="branch-table">
+                <thead id="allo-table-head"></thead>
+                <tbody id="allo-table-body"></tbody>
+              </table>
+              <div class="table-empty" id="allo-table-empty">Run a simulation to view DBH step rows.</div>
+            </div>
+          </section>
+        </section>
+      </section>
+    </section>
+
+    <section class="page-panel" id="page-docs" role="tabpanel" aria-labelledby="page-tab-docs" hidden>
+      <div class="docs-workspace">
+        <aside class="docs-nav" aria-label="Documentation sections">
+          <div class="eyebrow">GUIDE</div>
+          <h1>Documentation</h1>
+          <p class="intro">Reference for generating 3D branch architectures, fitting allometric models, and managing species parameters.</p>
+          <nav class="docs-toc">
+            <a href="#doc-overview">Overview</a>
+            <a href="#doc-single-tree">Single tree branches</a>
+            <a href="#doc-allometric">Allometric model</a>
+            <a href="#doc-algorithms">Output algorithms</a>
+            <a href="#doc-parameters">Input parameters</a>
+            <a href="#doc-data-formats">Data formats &amp; units</a>
+          </nav>
+        </aside>
+
+        <article class="docs-content">
+          <section class="docs-card" id="doc-overview">
+            <div class="eyebrow">01 · OVERVIEW</div>
+            <h2>Functional Branch Analysis (FBA)</h2>
+            <p class="docs-attribution"><strong>Based on FBA Model Version 1.4</strong> — By Meine Van Noordwijk and Rachmat Mulia · World Agroforestry Centre (ICRAF), Bogor, Indonesia. This web application is an updated version of that Excel script app, running the JavaScript <code>fba.mjs</code> model directly in your browser.</p>
+            <p>The Functional Branch Analysis (FBA) scheme derives the basic rules for reconstructing trees. The underlying fractal (or self-repeating) branching models are essentially based on assumptions of ‘self-similarity’ across scales: this means that a picture of a branching point looks the same, whether it is taken from the first or last branching point of a tree, relative to the diameter of the branches.</p>
+            <p>Fractal branching models provide a transparent scheme for deriving tree-specific scaling rules on the basis of easily observable, non-destructive methods. Aboveground this means that we can use stem diameter (DBH) to predict the size of the tree (biomass of stem, branches and leaves; cumulative litterfall). Belowground we can use proximal root diameters to predict root biomass and root length.</p>
+            <div class="docs-grid">
+              <div class="docs-mini-card">
+                <h3>Single tree branches</h3>
+                <p>Generate one branching realization, inspect it interactively in 3D with Babylon.js, adjust branch angles and leaf/bark visuals, and inspect or export the branch table.</p>
+              </div>
+              <div class="docs-mini-card">
+                <h3>Allometric model</h3>
+                <p>Run repeated simulations across a range of DBH values (Shoot or Root) to plot log-log scaling curves and fit biomass, length, and crown-radius equations.</p>
+              </div>
+            </div>
+            <h3>References</h3>
+            <ul class="docs-references">
+              <li>van Noordwijk, M., Spek L.Y. and De Willigen, P., 1994. Proximal root diameters as predictors of total root system size for fractal branching models. I. Theory. <em>Plant and Soil</em> 164: 107-118.</li>
+              <li>Spek, L Y and van Noordwijk, M., 1994. Proximal root diameters as predictors of total root system size for fractal branching models. II. Numerical model. <em>Plant and Soil</em> 164: 119-128.</li>
+              <li>Van Noordwijk, M. and Mulia, R. 2002. Functional branch analysis as tool for fractal scaling above- and belowground trees for their additive and non-additive properties. <em>Ecological Modeling</em> 149: 41-51.</li>
+            </ul>
+          </section>
+
+          <section class="docs-card" id="doc-single-tree">
+            <div class="eyebrow">02 · WORKFLOW</div>
+            <h2>Single tree branches</h2>
+            <h3>Branches generator</h3>
+            <ul>
+              <li><strong>Species library:</strong> Choose a built-in preset (<code>Default</code>, <code>Teak</code>, <code>Acacia</code>, or <code>Mahogany</code>) or customize values via <strong>Modify FBA parameters</strong>.</li>
+              <li><strong>Tree diameter (cm):</strong> Enter a stem diameter between <code>2</code> and <code>200 cm</code>.</li>
+              <li><strong>Random seed:</strong> Enable <strong>Use random seed</strong> for reproducible branching and leaf placement; leave it off for a fresh stochastic tree each run.</li>
+            </ul>
+            <h3>Tree profile modifier</h3>
+            <ul>
+              <li><strong>Branch orientation:</strong> Adjust <code>plagio_max_angle</code>, <code>twig_angle</code>, <code>ortho_bending_angle</code>, and <code>bending_var_angle</code> (<code>0–90°</code>) to reorient current branches without changing segment lengths or topology.</li>
+              <li><strong>Leaves:</strong> Toggle <strong>Show leaves</strong> to place <code>Math.round(FinStruc)</code> leaves along each segment, scaled around <strong>Average leaf length</strong> (<code>1–100 cm</code>).</li>
+              <li><strong>Rendering settings:</strong> Choose bark textures, leaf silhouettes, background (Blank white, Colorize, or Realistic sky/ground), and ground grid visibility.</li>
+            </ul>
+            <h3>3D view &amp; Branch table</h3>
+            <ul>
+              <li><strong>Camera controls:</strong> Drag to orbit, scroll to zoom, and right-drag to pan. Use the top-right buttons inside the canvas to reset the view or toggle continuous rotation.</li>
+              <li><strong>Tree summary:</strong> Hover or focus <strong>Tree summary info</strong> at the bottom-right edge to view rendered counts alongside simulation means (structure, mass, variation CVs, foliage, and crown radius). Click the pin icon to keep it open.</li>
+              <li><strong>Branch table:</strong> Search, paginate, upload a TSV branch file, or download the complete current table as TSV.</li>
+            </ul>
+          </section>
+
+          <section class="docs-card" id="doc-allometric">
+            <div class="eyebrow">03 · SCALING</div>
+            <h2>Allometric model</h2>
+            <p>Simulates branch architectures across evenly spaced (logarithmic by default) DBH steps and averages each step over repeated realizations before fitting equations.</p>
+            <ul>
+              <li><strong>Component:</strong> Choose <strong>Shoot</strong> (biomass, length, leaf area, leaf weight ratio, and minimum crown radius) or <strong>Root</strong> (root length, weight, specific length, and relative fine-root length).</li>
+              <li><strong>Defaults:</strong> <code>DBH steps = 10</code>, <code>Iterations / step = 10</code>, range <code>2–50 cm</code>, logarithmic DBH spacing enabled.</li>
+              <li><strong>Chart &amp; equations:</strong> Displays an interactive log-log plot with hover tooltips, a paired power-law table (<code>y = a · D^b</code>), a separate linear equation card for <strong>Crown radius</strong> (<code>y = a + b · D</code>), and the mean leaf weight ratio.</li>
+              <li><strong>Simulation table:</strong> Lists every DBH step with units in parentheses in the display headers and exports raw keys via <strong>Download TSV</strong>.</li>
+            </ul>
+          </section>
+
+          <section class="docs-card" id="doc-algorithms">
+            <div class="eyebrow">04 · ALGORITHMS</div>
+            <h2>How each output value is calculated</h2>
+            <p>The algorithms below follow <code>fba.mjs</code> and the fractal scaling equations in Van Noordwijk &amp; Mulia (2002), <em>Ecological Modelling</em> 149: 41–51.</p>
+
+            <h3>1. Recursive branching (parental queue)</h3>
+            <p>Diameters are normalized by the stopping diameter as <code>d = D / DMin</code>. Starting from a main stem of initial diameter <code>D₀</code>, each parent link in the queue generates <code>n</code> offspring until distal diameters fall below the stopping rule:</p>
+            <ul>
+              <li><strong>Main stem length:</strong> <code>L₀ = max(0, (InterceptStem + SlopeStem · D₀) · (1 + RangeLStem · (U − 0.5)))</code>, where <code>U ∼ Uniform(0, 1)</code>.</li>
+              <li><strong>Number of children (<code>n</code>):</strong> Let <code>k = ⌊AvNsub⌋</code>; choose <code>n = k</code> with probability <code>1 + k − AvNsub</code>, otherwise <code>n = k + 1</code>.</li>
+              <li><strong>Cross-sectional area ratio (<code>p</code>):</strong> Defines <code>p = D²<sub>parent</sub> / Σ D²<sub>child</sub></code>. Sampled from the six non-parametric bins (<code>HowP = 0</code>) or rejection-sampled from Cauchy(<code>LocalityP</code>, <code>ScaleP</code>) within <code>[0.5, 1.25]</code> (<code>HowP = 1</code>).</li>
+              <li><strong>Equity ratio (<code>q</code>):</strong> Defines the share of the largest child branch (<code>0.5 ≤ q ≤ 0.99</code>). If <code>BranchQ</code> is set, sampled from clamped Cauchy(<code>BranchQ</code>, <code>0.1</code>); otherwise sampled from the five non-parametric bins. Pairs <code>(p, q)</code> are accepted when <code>(q · d²<sub>parent</sub> / p) ≤ max(d²<sub>parent</sub>, d²<sub>grandparent</sub>)</code>.</li>
+              <li><strong>Child proximal diameters:</strong> With exponent <code>γ = ln(q) / ln(1 / n)</code>, child <code>j = 1…n</code> receives fraction <code>f<sub>j</sub> = (j / n)<sup>γ</sup> − ((j − 1) / n)<sup>γ</sup></code>, so <code>d²<sub>j</sub> = f<sub>j</sub> · d²<sub>parent</sub> / p</code> and <code>D<sub>j</sub> = √d²<sub>j</sub> · DMin</code>. For <code>n = 2</code>, this matches Eq. (1) of Van Noordwijk &amp; Mulia (2002): <code>D₁ = D₀√(q/p)</code> and <code>D₂ = D₀√((1−q)/p)</code>.</li>
+              <li><strong>Link length (<code>L</code>):</strong> Computed from <code>L = max(0, (a + b · D) · (1 + RangeL · (U − 0.5)))</code> using either the single L-D equation (<code>singleLD = 1</code>) or the twig/branch/wood class equation based on <code>D</code> vs. <code>MaxDiamTwig</code> and <code>MaxDiamBranch</code>.</li>
+              <li><strong>Tapering &amp; distal diameter:</strong> Taper rate <code>t ∼ Cauchy(LocalityTC, ScaleTC)</code> (using <code>|t|</code> when <code>Thickening = 0</code>). Distal diameter is <code>d<sub>dist</sub> = d<sub>prox</sub> − t · L</code> (reverted to <code>d<sub>prox</sub></code> if negative).</li>
+              <li><strong>Terminal end-structures (<code>FinStruc</code>):</strong> Leaves (shoot) or fine roots (root) per link. If <code>d ≥ Dzerofin</code>, <code>FinStruc = 0</code>. Otherwise start with <code>L<sub>eff</sub> = L</code> (subtracting <code>LBaretip · (Intercept + Slope · DMin)</code> when <code>d &lt; 1</code>, clamped ≥ 0). If <code>d &gt; Dmaxfin</code>, linearly interpolate: <code>FinStruc = Maxfindens · L<sub>eff</sub> · (Dzerofin − d) / (Dzerofin − Dmaxfin)</code>; else <code>FinStruc = Maxfindens · L<sub>eff</sub></code>.</li>
+              <li><strong>Stopping rule:</strong> When the second child’s distal squared diameter satisfies <code>d²<sub>dist,2</sub> ≥ 1 + RangeDmin · (U − 0.5)</code>, every child with <code>d²<sub>dist</sub> &gt; 1</code> is added to the parental queue. Final link lengths and diameters are divided by <code>100</code> to convert from cm to m.</li>
+            </ul>
+
+            <h3>2. Single-tree &amp; per-step outputs</h3>
+            <p>Each realization summarizes every generated link <code>i</code> (with length <code>L<sub>i</sub></code> in cm, proximal/distal diameters <code>D<sub>1,i</sub>, D<sub>2,i</sub></code> in cm):</p>
+            <div class="docs-table-wrap">
+              <table class="docs-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Output value</th>
+                    <th scope="col">Formula / calculation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Link volume (cm³)</th>
+                    <td>Truncated cone: <code>V<sub>i</sub> = π · L<sub>i</sub> · (D<sub>1,i</sub>² + D<sub>2,i</sub>² + D<sub>1,i</sub>D<sub>2,i</sub>) / 12</code> (in code, computed in m³ then multiplied by <code>10⁶</code>).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Number of links</th>
+                    <td>Mean total link count across <code>Ncal</code> realizations at the same DBH.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Twig mass (g)</th>
+                    <td><code>(Σ V<sub>i</sub> for D<sub>1,i</sub> ≤ MaxDiamTwig) · DWperVTwig</code>, averaged over <code>Ncal</code>.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Branch mass (g)</th>
+                    <td><code>(Σ V<sub>i</sub> for D<sub>1,i</sub> ≤ MaxDiamBranch) · DWperVBranch</code> (inclusive threshold matching <code>fba_sim</code>, so it includes twig-sized links).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Wood mass (g)</th>
+                    <td><code>(Σ V<sub>i</sub> for D<sub>1,i</sub> &gt; MaxDiamBranch) · DWperVWood</code>.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Total length (cm)</th>
+                    <td>Sum of the accumulated class lengths (plus <code>Fine_root_length_cm2</code> in Root mode).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Leaf area (cm²)</th>
+                    <td><code>(Σ FinStruc<sub>i</sub>) · Areaperleaf</code> (Shoot mode).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Leaf mass (g)</th>
+                    <td><code>Leafarea_cm2 / SLA</code>, floored at <code>0.1 g</code> for reported leaf mass (Shoot mode).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Total mass (g)</th>
+                    <td>Shoot: <code>Twig + Branch + Wood + Leaf</code>. Root: <code>Twig + Branch + Wood + FineRootWeight</code>.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Leaf weight ratio</th>
+                    <td>Shoot: <code>mean(Leaf mass) / mean(Total mass)</code>. In <code>fbaSummary</code>, also reports mean <code>Leaf / (Leaf + Twig)</code>.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Min crown radius</th>
+                    <td>Assuming a circular canopy at maximum LAI: <code>R<sub>min</sub> = √(max(0.1, Leafarea_cm2) / (π · MaxLAICanopy))</code> (cm). Stored as <code>MinCrownRad = log₁₀(R<sub>min</sub>)</code>; displayed as <code>10<sup>MinCrownRad</sup></code> cm.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Root-mode metrics</th>
+                    <td><code>Fine_root_length_cm2 = (Σ FinStruc<sub>i</sub>) · FinrootL</code>; fine root mass <code>= Fine_root_length_cm2 / Specrol</code>; <code>Length_weight = Total_length / Total_weight</code> (cm/g); <code>Rel_fine_root_length = Fine_root_length / Total_length</code>.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">CV (%) metrics</th>
+                    <td>From <code>Ncal</code> runs, sample SD is <code>s = √(max(0, (Σx² − (Σx)² / N) / (N − 1)))</code>, and <code>CV = s / x̄</code> (displayed as <code>CV × 100%</code>) for link count (<code>cv_Nlinks</code>), total length (<code>cv_length</code>), and total mass (<code>cv_weight</code>).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3>3. Allometric equation fitting (<code>fbaSummary</code>)</h3>
+            <p>Across the simulated DBH steps <code>m</code>, power-law models <code>Y = a · D<sup>b</sup></code> are fitted with ordinary least squares on natural-log-transformed values and Baskerville/Duan residual variance correction:</p>
+            <ul>
+              <li>Fit <code>ln(Y) = β₀ + β₁ · ln(D)</code>, compute residual standard deviation <code>σ = √(Σ(ln(Y) − β₀ − β₁·ln(D))² / max(1, m − 2))</code>.</li>
+              <li><strong>Intercept:</strong> <code>a = exp(β₀) · exp(σ² / 2) / scale</code>, where <code>scale = 1000</code> for biomass (g → kg), <code>100</code> for crown radius, and <code>1</code> for length (cm).</li>
+              <li><strong>Power / exponent:</strong> <code>b = β₁</code>.</li>
+              <li><strong>Shoot fits:</strong> Total biomass, branch biomass, twig + leaf biomass, and crown radius (fitted from <code>MinCrownRad</code> in <code>fbaSummary</code> and displayed as a linear equation card <code>y = a + b · D</code>).</li>
+              <li><strong>Additive vs. non-additive scaling (Van Noordwijk &amp; Mulia, 2002):</strong> Strictly additive properties (e.g., terminal structures/leaves) satisfy <code>p<sup>b/2</sup> = q<sup>b/2</sup> + (1 − q)<sup>b/2</sup></code> (Eq. 5). Non-additive properties such as total biomass add link mass <code>g(D)</code> between branching points (Eq. 7–8), raising the exponent <code>b</code> above the additive value.</li>
+            </ul>
+          </section>
+
+          <section class="docs-card" id="doc-parameters">
+            <div class="eyebrow">05 · INPUT PARAMETERS</div>
+            <h2>Input parameters &amp; species naming</h2>
+            <p>Parameter descriptions and reference figures below are adapted from the <code>Input</code> sheet of <code>FBA Model 1.4.xls</code>. Preset shoot library values (<code>Teak</code>, <code>Acacia</code>, and <code>Mahogany</code>) originate from Manurung, G. (2010).</p>
+            <ul>
+              <li><strong>Automatic modified label:</strong> Changing any parameter or branch orientation angle away from the selected library automatically renames the active species to <code>&lt;Library&gt; (modified)</code> across both tabs.</li>
+              <li><strong>Unique species names:</strong> Edit the <strong>Species name</strong> field at the top of the parameters dialog. Names must be unique (case-insensitive) against built-in libraries and the active custom name.</li>
+              <li><strong>YAML import &amp; export:</strong> Use <strong>Download YAML</strong> to save parameters as <code>.yml</code> and <strong>Upload YAML</strong> to load <code>.yml</code>, <code>.yaml</code>, or legacy <code>.json</code> files. If an uploaded file’s species name conflicts with an existing name, you will be prompted to enter a new one.</li>
+            </ul>
+            <pre class="docs-code"><code>species: Teak plantation
+parameters:
+  AvNsub: 2.187335092
+  DMin: 1.172079772
+  BranchQ: null
+  plagio_max_angle: 60
+  twig_angle: 60</code></pre>
+
+            <div class="docs-figures">
+              <figure class="docs-figure">
+                <svg viewBox="0 0 460 225" role="img" aria-label="Example of simulated p distribution fitted by Cauchy with locality 1 and scale 0.1">
+                  <rect x="0" y="0" width="460" height="225" fill="#fff" rx="8"/>
+                  <text x="232" y="18" text-anchor="middle" class="doc-fig-title">FITTED DISTRIBUTION (p: locality = 1, scale = 0.1)</text>
+                  <!-- grid -->
+                  <line x1="52" y1="30" x2="412" y2="30" class="doc-fig-grid"/>
+                  <line x1="52" y1="82.7" x2="412" y2="82.7" class="doc-fig-grid"/>
+                  <line x1="52" y1="135.3" x2="412" y2="135.3" class="doc-fig-grid"/>
+                  <!-- axes -->
+                  <line x1="52" y1="30" x2="52" y2="188" class="doc-fig-axis"/>
+                  <line x1="412" y1="30" x2="412" y2="188" class="doc-fig-axis"/>
+                  <line x1="52" y1="188" x2="412" y2="188" class="doc-fig-axis"/>
+                  <!-- histogram bars (x in [0, 2], count max 60) -->
+                  <rect x="52" y="185.4" width="24" height="2.6" class="doc-fig-bar"/>
+                  <rect x="76" y="182.7" width="24" height="5.3" class="doc-fig-bar"/>
+                  <rect x="100" y="180.1" width="24" height="7.9" class="doc-fig-bar"/>
+                  <rect x="124" y="177.5" width="24" height="10.5" class="doc-fig-bar"/>
+                  <rect x="148" y="167.0" width="24" height="21.0" class="doc-fig-bar"/>
+                  <rect x="172" y="159.0" width="24" height="29.0" class="doc-fig-bar"/>
+                  <rect x="196" y="138.0" width="24" height="50.0" class="doc-fig-bar"/>
+                  <rect x="220" y="51.1" width="24" height="136.9" class="doc-fig-bar"/>
+                  <rect x="244" y="116.9" width="24" height="71.1" class="doc-fig-bar"/>
+                  <rect x="268" y="161.7" width="24" height="26.3" class="doc-fig-bar"/>
+                  <rect x="292" y="174.8" width="24" height="13.2" class="doc-fig-bar"/>
+                  <rect x="316" y="180.1" width="24" height="7.9" class="doc-fig-bar"/>
+                  <rect x="340" y="182.7" width="24" height="5.3" class="doc-fig-bar"/>
+                  <rect x="364" y="185.4" width="24" height="2.6" class="doc-fig-bar"/>
+                  <!-- exact Cauchy(1, 0.1) density curve -->
+                  <polyline fill="none" stroke="#2f5fa8" stroke-width="2" stroke-linejoin="round"
+                    points="52,186.6 88,185.8 124,184.1 160,179.4 178,173.4 196,158.9 205,143.2 214,115.2 223,71.6 232,42.5 241,71.6 250,115.2 259,143.2 268,158.9 286,173.4 304,179.4 340,184.1 376,185.8 412,186.6"/>
+                  <!-- ticks -->
+                  <text x="52" y="203" text-anchor="middle" class="doc-fig-tick">0.00</text>
+                  <text x="142" y="203" text-anchor="middle" class="doc-fig-tick">0.50</text>
+                  <text x="232" y="203" text-anchor="middle" class="doc-fig-tick">1.00</text>
+                  <text x="322" y="203" text-anchor="middle" class="doc-fig-tick">1.50</text>
+                  <text x="412" y="203" text-anchor="middle" class="doc-fig-tick">2.00</text>
+                  <text x="46" y="191" text-anchor="end" class="doc-fig-tick">0</text>
+                  <text x="46" y="138" text-anchor="end" class="doc-fig-tick">20</text>
+                  <text x="46" y="86" text-anchor="end" class="doc-fig-tick">40</text>
+                  <text x="46" y="33" text-anchor="end" class="doc-fig-tick">60</text>
+                  <text x="418" y="191" text-anchor="start" class="doc-fig-tick">0.0</text>
+                  <text x="418" y="138" text-anchor="start" class="doc-fig-tick">0.2</text>
+                  <text x="418" y="86" text-anchor="start" class="doc-fig-tick">0.4</text>
+                  <text x="418" y="33" text-anchor="start" class="doc-fig-tick">0.6</text>
+                  <text x="232" y="218" text-anchor="middle" class="doc-fig-label">p value</text>
+                  <text x="16" y="109" text-anchor="middle" class="doc-fig-label" transform="rotate(-90 16 109)">Count</text>
+                  <text x="448" y="109" text-anchor="middle" class="doc-fig-label" transform="rotate(90 448 109)">Proportion per Bar</text>
+                </svg>
+                <figcaption><strong>Figure 1.</strong> Example of a simulated <em>p</em> distribution (<code>LocalityP = 1</code>, <code>ScaleP = 0.1</code>) fitted by a Cauchy curve, adopted from <code>FBA Model 1.4.xls</code> (<code>Input</code> sheet).</figcaption>
+              </figure>
+
+              <figure class="docs-figure">
+                <svg viewBox="0 0 460 225" role="img" aria-label="Piecewise link length versus diameter diagram for twig, branch, and wood classes">
+                  <rect x="0" y="0" width="460" height="225" fill="#fff" rx="8"/>
+                  <text x="240" y="18" text-anchor="middle" class="doc-fig-title">PIECEWISE L–D RELATIONSHIP BY BRANCH CLASS</text>
+                  <!-- class background bands at bottom -->
+                  <rect x="64" y="178" width="90" height="20" fill="#e6edd9"/>
+                  <rect x="154" y="178" width="96" height="20" fill="#d9e5c6"/>
+                  <rect x="250" y="178" width="160" height="20" fill="#cfe0b7"/>
+                  <text x="109" y="192" text-anchor="middle" class="doc-fig-class">twig</text>
+                  <text x="202" y="192" text-anchor="middle" class="doc-fig-class">branch</text>
+                  <text x="330" y="192" text-anchor="middle" class="doc-fig-class">wood</text>
+                  <!-- axes -->
+                  <line x1="64" y1="28" x2="64" y2="178" class="doc-fig-axis"/>
+                  <line x1="64" y1="178" x2="410" y2="178" class="doc-fig-axis"/>
+                  <!-- class threshold dashed lines -->
+                  <line x1="154" y1="30" x2="154" y2="178" stroke="#5a6b52" stroke-width="1.4" stroke-dasharray="6,4"/>
+                  <line x1="250" y1="30" x2="250" y2="178" stroke="#5a6b52" stroke-width="1.4" stroke-dasharray="6,4"/>
+                  <text x="154" y="212" text-anchor="middle" class="doc-fig-tick">MaxDiamTwig</text>
+                  <text x="250" y="212" text-anchor="middle" class="doc-fig-tick">MaxDiamBranch</text>
+                  <!-- scatter dots -->
+                  <circle cx="88" cy="148" r="2.2" fill="#8b9a84"/><circle cx="106" cy="134" r="2.2" fill="#8b9a84"/>
+                  <circle cx="122" cy="112" r="2.2" fill="#8b9a84"/><circle cx="136" cy="86" r="2.2" fill="#8b9a84"/>
+                  <circle cx="144" cy="126" r="2.2" fill="#8b9a84"/><circle cx="116" cy="154" r="2.2" fill="#8b9a84"/>
+                  <!-- twig fitted curve / line -->
+                  <line x1="78" y1="152" x2="148" y2="106" stroke="#c0392b" stroke-width="2.4"/>
+                  <!-- branch fitted line -->
+                  <line x1="158" y1="126" x2="246" y2="126" stroke="#c0392b" stroke-width="2.4"/>
+                  <!-- wood fitted line -->
+                  <line x1="254" y1="74" x2="365" y2="74" stroke="#c0392b" stroke-width="2.4"/>
+                  <!-- range L indicator arrows -->
+                  <defs>
+                    <marker id="doc-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                      <path d="M0,0 L6,3 L0,6 z" fill="#253918"/>
+                    </marker>
+                  </defs>
+                  <line x1="186" y1="100" x2="226" y2="100" stroke="#253918" stroke-width="1.2" marker-end="url(#doc-arrow)"/>
+                  <line x1="186" y1="152" x2="226" y2="152" stroke="#253918" stroke-width="1.2" marker-end="url(#doc-arrow)"/>
+                  <line x1="292" y1="48" x2="338" y2="48" stroke="#253918" stroke-width="1.2" marker-end="url(#doc-arrow)"/>
+                  <line x1="292" y1="102" x2="338" y2="102" stroke="#253918" stroke-width="1.2" marker-end="url(#doc-arrow)"/>
+                  <text x="348" y="52" class="doc-fig-tick">± RangeL</text>
+                  <text x="348" y="106" class="doc-fig-tick">± RangeL</text>
+                  <!-- axis titles -->
+                  <text x="36" y="103" text-anchor="middle" class="doc-fig-label" transform="rotate(-90 36 103)">Length (cm)</text>
+                  <text x="368" y="212" text-anchor="middle" class="doc-fig-label">Diameter (cm)</text>
+                </svg>
+                <figcaption><strong>Figure 2.</strong> Piecewise length–diameter (<code>L = a + b · D</code>) model when <code>singleLD = 0</code>, showing separate fits and <code>RangeL</code> variation for <em>twig</em>, <em>branch</em>, and <em>wood</em> classes (adapted from <code>FBA Model 1.4.xls</code>).</figcaption>
+              </figure>
+            </div>
+
+            <div class="docs-table-wrap">
+              <table class="docs-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Parameter (key)</th>
+                    <th scope="col">Unit</th>
+                    <th scope="col">Description (from <code>Input</code> sheet comments)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="docs-group-row"><th colspan="3">Branching pattern</th></tr>
+                  <tr><th scope="row">Number of branching (<code>AvNsub</code>)</th><td>—</td><td>Average number of branch per branching point.</td></tr>
+                  <tr><th scope="row">How is p generated? (<code>HowP</code>)</th><td>—</td><td><code>0</code> = non-parametric, <code>1</code> = Cauchy distribution.</td></tr>
+                  <tr><th scope="row">Locality / Scale (<code>LocalityP</code>, <code>ScaleP</code>)</th><td>—</td><td>Obtained after fitting the <em>p</em> distribution by a statistical software (Cauchy mode; see Figure 1).</td></tr>
+                  <tr><th scope="row">p probabilities (<code>Prob1P</code>–<code>Prob6P</code>)</th><td>—</td><td>Non-parametric probabilities for bins <code>p &lt; 0.5</code>, <code>0.5–0.75</code>, <code>0.75–0.9</code>, <code>0.9–1.1</code>, <code>1.1–1.25</code>, and <code>p &gt; 1.25</code>.</td></tr>
+                  <tr><th scope="row">q probabilities (<code>Prob1Q</code>–<code>Prob5Q</code>, <code>BranchQ</code>)</th><td>—</td><td>Non-parametric probabilities for <code>q</code> bins (<code>0.5–0.6</code> … <code>0.9–1.0</code>); optional <code>BranchQ</code> overrides with Cauchy sampling.</td></tr>
+                  <tr><th scope="row">Average Dmin (<code>DMin</code>)</th><td>cm</td><td>Diameter average where branching stops.</td></tr>
+                  <tr><th scope="row">Range Dmin (<code>RangeDmin</code>)</th><td>cm</td><td>Range (highest − lowest) of Dmin.</td></tr>
+
+                  <tr class="docs-group-row"><th colspan="3">Link length (see Figure 2)</th></tr>
+                  <tr><th scope="row">Single L-D relationship? (<code>singleLD</code>)</th><td>—</td><td><code>0</code> = No, <code>1</code> = Yes (one L-D relationship for all branch types).</td></tr>
+                  <tr><th scope="row">Intercept (<code>Intercept*</code>)</th><td>cm</td><td>Intercept (<em>a</em>) in the equation <code>L = a + b · D</code> (global, or per twig / branch / wood class).</td></tr>
+                  <tr><th scope="row">Slope (<code>Slope*</code>)</th><td>cm</td><td>Slope (<em>b</em>) in the equation <code>L = a + b · D</code>.</td></tr>
+                  <tr><th scope="row">Range L (<code>RangeL*</code>)</th><td>—</td><td>Average of relative deviation from regression line (i.e. deviation relative to predicted length).</td></tr>
+
+                  <tr class="docs-group-row"><th colspan="3">Woody part &amp; single-tree metrics</th></tr>
+                  <tr><th scope="row">Twig / Branch / Wood density (<code>DWperV*</code>)</th><td>g cm⁻³</td><td>Dry weight per unit volume of twig, branch, and wood.</td></tr>
+                  <tr><th scope="row">Twig diameter (<code>MaxDiamTwig</code>)</th><td>cm</td><td>Maximum diameter of links to be included as ‘twig’ / fine root.</td></tr>
+                  <tr><th scope="row">Branch diameter (<code>MaxDiamBranch</code>)</th><td>cm</td><td>Maximum diameter of links to be included as ‘branch’ / medium root.</td></tr>
+                  <tr><th scope="row">Specific leaf area (<code>SLA</code>)</th><td>cm² g⁻¹</td><td>Surface area (one-sided) per unit dry weight.</td></tr>
+                  <tr><th scope="row">Area per leaf (<code>Areaperleaf</code>)</th><td>cm²</td><td>Area of a single leaf.</td></tr>
+                  <tr><th scope="row">Leaf area index (<code>MaxLAICanopy</code>)</th><td>—</td><td>Maximum leaf area index within the tree crown (2–6; extreme trees may be 1–10).</td></tr>
+
+                  <tr class="docs-group-row"><th colspan="3">Final links (leaves / fine roots)</th></tr>
+                  <tr><th scope="row">Length bare tip (<code>LBaretip</code>)</th><td>cm</td><td>Length of bare tip on final links.</td></tr>
+                  <tr><th scope="row">D high density (<code>Dmaxfin</code>)</th><td>cm</td><td>Largest stem diameter which still has maximum leaf (or fine root) density.</td></tr>
+                  <tr><th scope="row">D zero density (<code>Dzerofin</code>)</th><td>cm</td><td>Stem diameter where leaf (fine root) density reaches zero (linear interpolation between <code>Dmaxfin</code> and <code>Dzerofin</code>).</td></tr>
+                  <tr><th scope="row">Leaf density (<code>Maxfindens</code>)</th><td>cm⁻¹</td><td>Number of leaves or fine roots per cm of stem before leaf fall has occurred.</td></tr>
+
+                  <tr class="docs-group-row"><th colspan="3">Tapering coefficient (Cauchy)</th></tr>
+                  <tr><th scope="row">Locality parameter (<code>LocalityTC</code>)</th><td>cm cm⁻¹</td><td>Tapering coefficient defined as decrease in link diameter (<code>D<sub>proximal</sub> − D<sub>distal</sub></code>) per link length.</td></tr>
+                  <tr><th scope="row">Scale parameter (<code>ScaleTC</code>)</th><td>cm cm⁻¹</td><td>Distribution of tapering coefficient assumed to follow a Cauchy distribution.</td></tr>
+                  <tr><th scope="row">Allow thickening? (<code>Thickening</code>)</th><td>—</td><td><code>0</code> = No (<code>D<sub>proximal</sub></code> always greater than <code>D<sub>distal</sub></code>), <code>1</code> = Yes.</td></tr>
+
+                  <tr class="docs-group-row"><th colspan="3">Main stem</th></tr>
+                  <tr><th scope="row">Intercept / Slope (<code>InterceptStem</code>, <code>SlopeStem</code>)</th><td>cm</td><td>Intercept (<em>a</em>) and slope (<em>b</em>) in <code>L = a + b · D</code> specifically for the main stem.</td></tr>
+                  <tr><th scope="row">Range L (<code>RangeLStem</code>)</th><td>—</td><td>Average of relative deviation from regression line for the main stem.</td></tr>
+
+                  <tr class="docs-group-row"><th colspan="3">Fine roots (Root mode defaults)</th></tr>
+                  <tr><th scope="row">Fine root length (<code>FinrootL</code>)</th><td>cm</td><td>Average length of fine roots.</td></tr>
+                  <tr><th scope="row">Specific root length (<code>Specrol</code>)</th><td>cm g⁻¹</td><td>Specific root length of terminal fine roots.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="docs-card" id="doc-data-formats">
+            <div class="eyebrow">06 · REFERENCE</div>
+            <h2>Data formats &amp; units</h2>
+            <ul>
+              <li><strong>Branch TSV columns:</strong> Required columns are <code>LinkNumber</code>, <code>Length</code>, <code>Diam1</code>, <code>Diam2</code>, <code>ConnectedTo</code>, <code>VerAng</code> (or <code>VertAng</code>), and <code>RotAng</code>; <code>FinStruc</code>, <code>Largest</code>, and <code>Level</code> are optional.</li>
+              <li><strong>Units:</strong> TSV tables and UI inputs use centimetres (cm) for lengths and diameters and degrees (°) for angles. Internally, <code>fba.mjs</code> returns branch lengths and diameters in metres (m) and converts truncated-cone volumes to cm³ before applying g/cm³ dry-weight densities.</li>
+              <li><strong>Summary metrics:</strong> Tree summary displays mass in kg, length in m, leaf area in m², crown radius converted from <code>log10(cm)</code> back to cm, and variation as coefficient of variation percentages (<code>cv_Nlinks</code>, <code>cv_length</code>, <code>cv_weight</code>).</li>
+            </ul>
+            <p class="docs-note">Run module unit tests from the project directory with <code>node --test fba.test.mjs</code>. Note that JavaScript’s seeded PRNG differs from R’s, so outputs are repeatable here but not bit-for-bit identical to R.</p>
+          </section>
+        </article>
+      </div>
+    </section>
+
+    <dialog class="parameter-dialog" id="parameter-dialog" aria-labelledby="parameter-dialog-title">
+      <header class="dialog-header">
+        <div>
+          <span class="eyebrow">GENERATION SETTINGS</span>
+          <h2 id="parameter-dialog-title">FBA branch parameters</h2>
+        </div>
+        <button class="dialog-close" id="close-parameters" type="button" aria-label="Close parameters">×</button>
+      </header>
+      <p class="dialog-intro">Modify any parameter below for the selected species library. Field notes explain each setting. Set random seed options in the sidebar; leave BranchQ blank to sample from its probability distribution.</p>
+      <div class="parameter-species-bar">
+        <label class="parameter-field" for="parameter-species-name">
+          <span class="parameter-caption"><span>Species name</span><small class="parameter-unit">editable</small></span>
+          <input id="parameter-species-name" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Teak plantation">
+        </label>
+      </div>
+      <div class="parameter-error" id="parameter-error" role="alert" hidden></div>
+      <div class="parameter-groups" id="parameter-groups"></div>
+      <footer class="dialog-footer">
+        <div class="dialog-footer-actions">
+          <button class="dialog-reset dialog-icon-button" id="reset-parameters" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Restore defaults</span>
+          </button>
+          <label class="dialog-reset dialog-file-button dialog-icon-button" for="upload-parameters">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>
+            <span>Upload YAML</span>
+          </label>
+          <input id="upload-parameters" type="file" accept=".yml,.yaml,.json,text/yaml,application/x-yaml,application/json,text/plain">
+          <button class="dialog-reset dialog-icon-button" id="download-parameters" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Download YAML</span>
+          </button>
+        </div>
+        <div>
+          <button class="dialog-cancel" id="cancel-parameters" type="button">Cancel</button>
+          <button class="dialog-apply" id="apply-parameters" type="button">Apply parameters</button>
+        </div>
+      </footer>
+    </dialog>
+    <dialog class="parameter-dialog display-settings-dialog" id="display-settings-dialog" aria-labelledby="display-settings-title">
+      <header class="dialog-header">
+        <div>
+          <span class="eyebrow">TREE VISUALIZATION</span>
+          <h2 id="display-settings-title">Rendering settings</h2>
+        </div>
+        <button class="dialog-close" id="close-display-settings" type="button" aria-label="Close rendering settings">×</button>
+      </header>
+      <p class="dialog-intro">Choose bark and leaf textures, background, and ground grid.</p>
+      <div class="display-settings-content">
+        <fieldset class="bark-texture-options">
+          <legend>Bark texture</legend>
+          <div class="bark-texture-choices" id="bark-texture-choices"></div>
+        </fieldset>
+        <fieldset class="leaf-texture-options">
+          <legend>Leaf texture</legend>
+          <div class="leaf-texture-choices" id="leaf-texture-choices"></div>
+        </fieldset>
+        <fieldset class="background-style-options">
+          <legend>Background</legend>
+          <div class="background-style-choices" id="background-style-choices"></div>
+        </fieldset>
+        <fieldset class="ground-grid-options">
+          <legend>Ground grid</legend>
+          <label><input type="radio" name="ground-grid" value="false"> Without grid</label>
+          <label><input type="radio" name="ground-grid" value="true" checked> With grid</label>
+        </fieldset>
+      </div>
+      <footer class="dialog-footer">
+        <span></span>
+        <div>
+          <button class="dialog-cancel" id="cancel-display-settings" type="button">Cancel</button>
+          <button class="dialog-apply" id="apply-display-settings" type="button">Apply settings</button>
+        </div>
+      </footer>
+    </dialog>
+  </main>
+</body>
+</html>
