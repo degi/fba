@@ -667,6 +667,9 @@ button.table-action-button:disabled { color: #aab3a4; cursor: default; }
   font-size: 12px;
 }
 .docs-attribution { margin: 0 0 14px; }
+.docs-card a { color: var(--green-700); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.docs-card a:hover { color: var(--green-900); }
+.docs-card a:focus-visible { outline: 2px solid var(--green-600); outline-offset: 2px; border-radius: 3px; }
 .docs-references li { font-size: 12px; line-height: 1.65; }
 .docs-figures {
   display: grid;
