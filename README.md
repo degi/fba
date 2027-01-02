@@ -19,12 +19,14 @@ The Functional Branch Analysis (FBA) scheme derives the basic rules for reconstr
 - **Tree profile modifier:** Adjust `plagio_max_angle`, `twig_angle`, `ortho_bending_angle`, and `bending_var_angle` (`0–90°`) to reorient current branches without changing segment lengths or topology. Toggle leaves and adjust average leaf length (`1–100 cm`).
 - **Rendering settings:** Choose bark textures (plain color or PBR bark maps from `materials/bark/`), leaf textures (`materials/leaves/` with edge RGB dilation to eliminate dark alpha borders), background style (`Blank white`, `Colorize`, or `Realistic`), and ground grid visibility.
 - **3D view (Babylon.js):** Optimized merged branch geometry per material, static tightly fitted PCF shadows, thin-instanced leaves with per-instance color variation, orbit/zoom/pan controls, reset view, and continuous auto-rotation.
-- **Tree summary overlay:** Shows rendered segment/leaf/height counts alongside simulation means (`fbaSingleTreeSimulation`) for structure, mass, variation CVs (`cv_Nlinks`, `cv_length`, `cv_weight`), leaf area, and minimum crown radius. Hover or pin the summary panel from the bottom-right button.
+- **Branch selection & pruning:** Hover to highlight any branch segment in sky blue; click a segment (or table row) to select it in amber gold and open the inspector card (parent link navigation, level, length, diameters, angles, `FinStruc`, and **Show in table** / **View in 3D** sync). Click **Prune** to remove the selected branch and all sub-branches, or use **Prune by weight…** in **Tree profile modifier** to remove whole lateral branches up to a target mass percentage (`1–95%`) from the **bottom** or **one side** (`Right +Z`, `Left −Z`, `Front +X`, `Back −X`) with live preview. A persistent status bar and **Tree summary** show pruned mass (kg), percentage share, and **Undo** / **Restore** controls.
+- **Tree summary overlay:** Shows rendered segment/leaf/height counts alongside simulation means (`fbaSingleTreeSimulation`) for structure, mass, variation CVs (`cv_Nlinks`, `cv_length`, `cv_weight`), leaf area, and minimum crown radius — switching live to remaining-tree metrics and a **Pruned branches** breakdown after pruning. Hover or pin the summary panel from the bottom-right button.
 - **Branch table:** Search, paginate, upload TSV branch tables, or download the full current table as TSV.
 
 ### 2. Allometric model
 
 - Simulate **Shoot** or **Root** branching across a DBH range (default `2–50 cm`, `10` DBH steps, `10` iterations per step, logarithmic DBH spacing).
+- **Pruning options:** Optionally apply whole-branch pruning by weight (`1–95%`) **from the bottom** or **from one side** (`Right +Z`, `Left −Z`, `Front +X`, `Back −X`) to **all generated trees** or only starting **from a chosen DBH (cm)** before computing means and fitting equations.
 - **Chart & equations:** Interactive SVG log-log plot with hover tooltips, paired intercept/power table (`y = a · D^b`), separate linear equation card for **Crown radius** (`y = a + b · D`), and mean leaf weight ratio.
 - **Simulation table:** Human-readable headers with units in parentheses and TSV export.
 

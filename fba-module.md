@@ -1,17 +1,48 @@
 # FBA JavaScript module
 
-`fba.mjs` provides browser- and Node-compatible translations of the numerical FBA and tree-generation routines.
-The viewer imports this module directly: select **Default** for the built-in FBA defaults, or select Teak, Acacia, or Mahogany to load that species' library values. Tree diameter is limited to 2-200 cm, with a default simulation range of 2-200 cm. Use **Modify FBA parameters** for generator inputs. Branch orientation controls are in **Tree visualization**; `plagio_max_angle`, `twig_angle`, `ortho_bending_angle`, and `bending_var_angle` accept values from 0 to 90 degrees and reapply orientation to current links without rerunning FBA branch generation or changing their lengths and connections. `constructTree` uses those values to generate `VerAng`, `RotAng`, and `Level`; the branch table reflects the updated orientation. Visualization changes preserve the current camera angle, zoom, and target; loading or generating a new tree still fits the camera to that tree. **Rendering settings** opens a dialog with image-radio choices for the blank-white, colorized, and realistic (default) backgrounds, plus an option to enable or disable the ground grid (on by default). The realistic environment follows TreesOrCrops: `materials/country.env` provides image-based lighting, the Kloofendal panorama is shown in a skybox, and the matte ground uses grass albedo, roughness, normal, and displacement-derived ambient-occlusion maps in `materials/grass_ground_textures/`. A directional sun and cascaded PCF shadows illuminate the ground. The ground plot is centered on the trunk base and extends beyond the crown to provide open ground for the shadow; the 1 m grid remains enabled by default. Leaves are pointed Babylon thin instances: each segment has `Math.round(FinStruc)` leaves distributed along its full path, jittered within separate intervals away from segment endpoints, staggered around the branch at randomized distances from its axis, and randomized in length and width around the **Average leaf length** set in Tree visualization (1–100 cm). Placement is repeatable when a random seed is enabled. **Show leaves** toggles their display. Set the random-seed option in the sidebar, enter a tree diameter, and select **Generate with FBA** to build and display a branch table and 3D tree in the browser. Field descriptions are shown with the parameters. The diameter must be within the configured simulation range.
-On page load, the viewer automatically generates the initial FBA tree from the selected species and tree-diameter inputs, and populates both the branch table and 3D view. Branch orientation controls are in **Tree visualization**; `plagio_max_angle`, `twig_angle`, `ortho_bending_angle`, and `bending_var_angle` accept values from 0 to 90 degrees and reapply orientation to current links without rerunning FBA branch generation or changing their lengths and connections. `constructTree` uses those values to generate `VerAng`, `RotAng`, and `Level`; the branch table reflects the updated orientation. Visualization changes preserve the current camera angle, zoom, and target; loading or generating a new tree still fits the camera to that tree. **Rendering settings** opens a dialog with image-radio choices for the blank-white, colorized, and realistic (default) backgrounds, plus an option to enable or disable the ground grid (on by default). The realistic environment follows TreesOrCrops: `materials/country.env` provides image-based lighting, the Kloofendal panorama is shown in a skybox, and the matte ground uses grass albedo, roughness, normal, and displacement-derived ambient-occlusion maps in `materials/grass_ground_textures/`. A directional sun and cascaded PCF shadows illuminate the ground. The ground plot is centered on the trunk base and extends beyond the crown to provide open ground for the shadow; the 1 m grid remains enabled by default. Leaves are pointed Babylon thin instances: each segment has `Math.round(FinStruc)` leaves distributed along its full path, jittered within separate intervals away from segment endpoints, staggered around the branch at randomized distances from its axis, and randomized in length and width around the **Average leaf length** set in Tree visualization (1–100 cm). Placement is repeatable when a random seed is enabled. **Show leaves** toggles their display. Set the random-seed option in the sidebar, enter a tree diameter, and select **Generate with FBA** to build and display a branch table and 3D tree in the browser. Field descriptions are shown with the parameters. The chosen diameter must also be within the configured simulation range.
-The **Rendering settings** dialog includes **Bark texture** radio choices with image previews for plain color, bark brown 02, Japanese camphor, and eucalyptus bark; Bark brown 02 is selected by default. Plain color uses the diameter-based brown scale when leaves are enabled and, when leaves are hidden, the diameter-based brown scale for segments with `FinStruc` ≤ 0 and the FinStruc green scale for segments with `FinStruc` > 0. Each realistic option applies its matching albedo, roughness, normal, and displacement-derived ambient-occlusion maps from `materials/bark/` to all stems and branches. With leaves hidden, the textured branches retain those brown and darker green scales through per-class bark tints. **Leaf texture** offers the natural-color leaf shape and image-radio choices from `materials/leaves/`, with Leaf 18 selected by default; textured leaves use each image's transparent silhouette, preserve its original aspect ratio, and receive a brightness lift for visibility. Leaf textures, like the other rendering choices, are committed by **Apply settings** and leave the camera view unchanged.
-TreesOrCrops-style directional lighting and cascaded shadows are enabled for branches, leaves, and the ground.
-The **Reset view** icon in the 3D frame restores the default camera framing. The rotation icon next to it toggles continuous camera rotation; its pressed state indicates whether rotation is active.
-In **Branch table**, upload a tab-separated branch file or download the complete current table as a TSV file; downloads include all rows, regardless of search or pagination.
-The **Tree metrics overlay** combines rendered segment, leaf, and height counts with the calculated FBA metrics at the bottom of the 3D frame. Its background is 70% transparent. The pin button keeps it visible after the pointer leaves; click again to unpin it so it hides on pointer exit. When hidden, hover over (or focus/click) the labeled **Tree summary info** button beside the frame's bottom edge to show it again. Calculated values are labeled as simulation means so they are not confused with the rendered-tree counts.
-Generated FBA trees show the single-tree shoot metrics from `fba_sim` for the entered DBH, grouped into structure, mass, simulation variation, and foliage/crown. The display uses meters, kilograms, square meters, and percentages; the model's log10 crown-radius value is converted back to centimeters for display. The model stores branch lengths and diameters in meters; lengths are converted to centimeters, and truncated-cone volumes are converted from m³ to cm³ before applying the workbook's g/cm³ dry-weight densities. Branch diameter classes compare centimeter thresholds with diameters converted from meters. Mass classes retain `fba_sim`'s inclusive branch threshold, so the branch class includes twig-sized segments. Dry-weight densities, specific leaf area, area per leaf, maximum canopy LAI, and metric iteration count are editable in **FBA branch parameters**. Metric means and CVs use the configured `Ncal` repeated realizations; `Ncal` must be at least 2.
+`fba.mjs` provides browser- and Node-compatible translations of the numerical **Functional Branch Analysis (FBA)** and tree-generation routines (based on `docs/FBA Model 1.4.xls` by Meine Van Noordwijk and Rachmat Mulia, ICRAF).
+
+- **Source code:** https://github.com/degi/fba
+- **Online app:** https://degi.github.io/fba/
+
+## Viewer integration
+
+The app (`index.html`, `app.js`, `styles.css`) is organized into three top-level tabs:
+
+1. **Single tree branches**
+   - **Branches generator:** Select **Default** or a shoot library (**Teak**, **Acacia**, or **Mahogany**), set tree diameter (`2–200 cm`), and optionally enable a repeatable random seed. On page load, an initial tree is generated and rendered automatically.
+   - **Tree profile modifier:** `plagio_max_angle`, `twig_angle`, `ortho_bending_angle`, and `bending_var_angle` (`0–90°`) reapply orientation to the current links via `constructTree` without rerunning `fbaBranches` or changing segment lengths and connections. Visualization changes preserve the current camera framing; loading or generating a new tree refits the camera. **Show leaves** toggles thin-instanced leaves (`Math.round(FinStruc)` per segment, scaled around **Average leaf length**, `1–100 cm`).
+   - **Rendering settings:** Dialog with **Bark texture** (`plain`, `bark_brown_02` default, `japanese_camphor_bark`, `eucalyptus_bark` from `materials/bark/`), **Leaf texture** (`natural` or `materials/leaves/` with `leaf_18` default), **Background** (`white`, `colorize`, `realistic` default with `materials/country.env` IBL, Kloofendal skybox, and grass PBR ground maps in `materials/grass_ground_textures/`), and **Ground grid** (on by default).
+   - **3D rendering:** Branch segments are merged into typed-array tapered 6-sided tubes (one mesh per material) with frozen world matrices. Lighting uses a directional key light with a single tightly fitted static `2048×2048` PCF shadow map (`REFRESHRATE_RENDER_ONCE`, refreshed on tree rebuild or leaf texture load). Textured leaves apply transparent-pixel RGB dilation (`createBleedFreeLeafTexture`) with `alphaCutOff = 0.45`, emissive texture tinting, waxy specular highlights, and per-instance color variation.
+   - **Branch selection & pruning:** Merged branch meshes store `segmentIds` (`Int32Array`) and `facesPerSegment` in `metadata` for fast click and `requestAnimationFrame`-throttled hover picking (sky-blue hover highlight, amber-gold selected highlight, inspector card with parent-link navigation, and bidirectional **Branch table** sync via **Show in table** / **View in 3D**). The inspector's **Prune** button removes the selected branch and all descendants (root stem protected). **Prune by weight…** (`computeWeightPrunePlan`) protects the main stem (`level === 1`, falling back to largest-diameter continuation) and removes whole lateral branches up to a target mass share (`1–95%`) from the **bottom** (`start.y`) or **one side** (`Right +Z`, `Left −Z`, `Front +X`, `Back −X`) with live preview, snapshot-based **Undo** / **Restore**, and a persistent prune status bar showing removed mass (kg), share (%), and segment count.
+   - **Tree summary overlay:** Combines rendered segment, leaf, and height counts with `fbaSingleTreeSimulation` means (structure, mass, variation CVs `cv_Nlinks` / `cv_length` / `cv_weight`, leaf area, and minimum crown radius). While pruned, automatically switches to remaining-tree metrics (`summarizeRenderedRows`), shows a **Pruned** badge, and displays a **Pruned branches** breakdown with **Undo** and **Restore pruned branches** controls. Hover, focus, or click **Tree summary info** to show it, and use the pin button to keep it open.
+   - **Branch table:** Search, paginate, upload TSV files, or download the complete table as TSV regardless of search or pagination.
+
+2. **Allometric model**
+   - Runs `fbaSimulation` across **Shoot** or **Root** DBH steps (defaults: `2–50 cm`, `10` DBH steps, `10` iterations per step, logarithmic spacing), with optional weight-based pruning (`transformBranches` hook) applied to all generated trees or starting from a chosen DBH (`≥ minDBH`) from the bottom or one side.
+   - Renders `fbaPlot` as an interactive SVG log-log chart with hover tooltips, `fbaSummary` as a paired intercept/power table (`y = a · D^b`) with a separate linear equation card for **Crown radius** (`y = a + b · D`), and a simulation table with unit-labeled headers and TSV export.
+
+3. **Documentation**
+   - Built-in reference covering the `Main` sheet overview and citations from `docs/FBA Model 1.4.xls`, tab workflows, output calculation algorithms (referencing Van Noordwijk & Mulia, 2002), input parameter comments and SVG figures from the `Input` sheet, and data formats/units.
+
+### FBA branch parameters dialog
+
+- Editable **Species name** field that automatically updates to `<Library> (modified)` when parameters differ from the selected library, and enforces uniqueness (case-insensitive) against built-in libraries and active custom names.
+- **Upload YAML** (`.yml`, `.yaml`, `.json`) and **Download YAML** (`.yml`) with prompt-based conflict resolution when an uploaded file's species name matches an existing one.
+- Segmented switch for `HowP` (**Non-parametric** vs. **Cauchy distribution**) that hides inactive `p` fields, single-column `p` and `q` probability inputs, and checkboxes for `singleLD`, `Thickening`, `OrthoPlagio`, and `DLcontinuous`.
+- Dry-weight densities (`DWperV*`), `SLA`, `Areaperleaf`, `MaxLAICanopy`, and diameter thresholds (`MaxDiamTwig`, `MaxDiamBranch`) are editable; `Ncal` uses the `SIMULATION_DEFAULTS` value (`10`) for single-tree metrics and the **Iterations / step** control on the **Allometric model** tab.
+
+## Module API
 
 ```js
-import { fbaBranches, constructTree, getSpecies } from "./fba.mjs";
+import {
+  fbaBranches,
+  constructTree,
+  fbaSimulation,
+  fbaSummary,
+  fbaPlot,
+  getSpecies
+} from "./fba.mjs";
 
 const links = fbaBranches(20, { Randseed: 42 });
 const species = getSpecies({ speciesName: "Example" });
@@ -19,10 +50,15 @@ const model = constructTree(links, species, { seed: 7 });
 const tree = model.trees[0];
 ```
 
-Branch lengths and diameters returned by `fbaBranches` are in metres, matching the R routine's final unit conversion. `constructTree` accepts branch rows in metres; `readBranches` imports tab-separated R branch tables and performs the centimetre-to-metre conversion.
-
-The module also exports `fbaSimulation`, `fbaSummary`, `fbaPlot` (a log-log chart data descriptor), `generateTree`, `plantTrees`, `plotForest`, `plotSpeciesTrees`, and `renderForest(scene, forest, BABYLON)`, along with the allometry, blank-value, and crown-geometry helpers.
+- Branch lengths and diameters returned by `fbaBranches` are in **metres**.
+- `constructTree` accepts branch rows in **metres**; `readBranches` imports tab-separated branch tables in **centimetres** and converts them to metres.
+- Single-tree and allometric metrics convert lengths to centimetres and truncated-cone volumes from m³ to cm³ before applying g/cm³ dry-weight densities. Mass classes retain `fba_sim`'s inclusive `MaxDiamBranch` threshold, so the branch class includes twig-sized segments.
+- Additional exports: `fbaSingleTreeSimulation`, `fbaSimulation` (supports optional `transformBranches(branches, initialDiameter, iterationSeed)` hook), `fbaSummary`, `fbaPlot`, `generateTree`, `plantTrees`, `plotForest`, `plotSpeciesTrees`, `renderForest(scene, forest, BABYLON)`, `SIMULATION_DEFAULTS`, `TREE_DEFAULTS`, and the allometry, blank-value, and crown-geometry helpers.
 
 Passing `Randseed`/`seed` makes output repeatable within this module. JavaScript's pseudorandom generator differs from R's, so seeded values are not bit-for-bit identical to R output.
 
-Run the module tests with `node --test fba.test.mjs`.
+Run the module tests with:
+
+```bash
+node --test fba.test.mjs
+```

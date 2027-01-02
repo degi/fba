@@ -487,12 +487,16 @@ export function fbaSimulation(parameters = {}) {
     };
 
     for (let iteration = 0; iteration < iterations; iteration += 1) {
-      const branches = fbaBranches(initialDiameter, {
+      const iterationSeed = p.Randseed === null || p.Randseed === undefined
+        ? undefined
+        : Number(p.Randseed) + step * iterations + iteration;
+      const generatedBranches = fbaBranches(initialDiameter, {
         ...p,
-        Randseed: p.Randseed === null || p.Randseed === undefined
-          ? undefined
-          : Number(p.Randseed) + step * iterations + iteration
+        Randseed: iterationSeed
       });
+      const branches = typeof p.transformBranches === "function"
+        ? p.transformBranches(generatedBranches, initialDiameter, iterationSeed)
+        : generatedBranches;
       const shoot = summarizeShootBranches(branches, p);
       let totalLength;
       let totalWeight;

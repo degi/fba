@@ -17,7 +17,25 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   const errorState = document.getElementById("error-state");
   const tableSource = document.getElementById("table-source");
   const fileInput = document.getElementById("file-input");
+  const viewSelected3dButton = document.getElementById("view-selected-3d");
   const downloadTableButton = document.getElementById("download-table");
+  const branchInspector = document.getElementById("branch-inspector");
+  const branchInspectorTitle = document.getElementById("branch-inspector-title");
+  const branchInspectorClose = document.getElementById("branch-inspector-close");
+  const branchInspectorParent = document.getElementById("branch-inspector-parent");
+  const branchInspectorLevel = document.getElementById("branch-inspector-level");
+  const branchInspectorLength = document.getElementById("branch-inspector-length");
+  const branchInspectorDiameters = document.getElementById("branch-inspector-diameters");
+  const branchInspectorAngles = document.getElementById("branch-inspector-angles");
+  const branchInspectorFinStruc = document.getElementById("branch-inspector-finstruc");
+  const branchInspectorShowTable = document.getElementById("branch-inspector-show-table");
+  const branchPruneButton = document.getElementById("branch-prune-button");
+  const pruneStatusBar = document.getElementById("prune-status-bar");
+  const pruneStatusText = document.getElementById("prune-status-text");
+  const pruneUndoButton = document.getElementById("prune-undo-button");
+  const pruneRestoreButton = document.getElementById("prune-restore-button");
+  const summaryPruneUndoButton = document.getElementById("summary-prune-undo-button");
+  const summaryPruneRestoreButton = document.getElementById("summary-prune-restore-button");
   const dbhInput = document.getElementById("dbh-input");
   const speciesSelect = document.getElementById("species-select");
   const useRandomSeedInput = document.getElementById("use-random-seed");
@@ -36,11 +54,26 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   const showLeavesInput = document.getElementById("show-leaves");
   const leafSizeInput = document.getElementById("leaf-size");
   const displaySettingsDialog = document.getElementById("display-settings-dialog");
+  const pruneWeightDialog = document.getElementById("prune-weight-dialog");
+  const openPruneWeightButton = document.getElementById("open-prune-weight");
+  const pruneWeightRange = document.getElementById("prune-weight-range");
+  const pruneWeightPercentInput = document.getElementById("prune-weight-percent");
+  const pruneWeightError = document.getElementById("prune-weight-error");
+  const pruneSideOptions = document.getElementById("prune-side-options");
+  const prunePreviewBranches = document.getElementById("prune-preview-branches");
+  const prunePreviewSegments = document.getElementById("prune-preview-segments");
+  const prunePreviewMass = document.getElementById("prune-preview-mass");
+  const prunePreviewPercent = document.getElementById("prune-preview-percent");
+  const applyPruneWeightButton = document.getElementById("apply-prune-weight");
   const segmentCount = document.getElementById("segment-count");
   const terminalCount = document.getElementById("terminal-count");
   const treeHeight = document.getElementById("tree-height");
   const treeMetrics = document.getElementById("tree-metrics");
+  const treeMetricsMode = document.getElementById("tree-metrics-mode");
   const treeMetricsDbh = document.getElementById("tree-metrics-dbh");
+  const metricNumberOfLinksLabel = document.getElementById("metric-number-of-links-label");
+  const metricTotalLengthLabel = document.getElementById("metric-total-length-label");
+  const metricGroupPrunedSection = document.getElementById("metric-group-pruned-section");
   const treeMetricsError = document.getElementById("tree-metrics-error");
   const treeMetricsPin = document.getElementById("tree-metrics-pin");
   const treeMetricsShow = document.getElementById("tree-metrics-show");
@@ -72,6 +105,15 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   const alloLogstepInput = document.getElementById("allo-logstep");
   const alloUseSeedInput = document.getElementById("allo-use-seed");
   const alloSeedInput = document.getElementById("allo-seed-input");
+  const alloPruneEnabledInput = document.getElementById("allo-prune-enabled");
+  const alloPruneFields = document.getElementById("allo-prune-fields");
+  const alloPruneScopeSelect = document.getElementById("allo-prune-scope");
+  const alloPrunePercentInput = document.getElementById("allo-prune-percent");
+  const alloPruneMinDbhWrap = document.getElementById("allo-prune-min-dbh-wrap");
+  const alloPruneMinDbhInput = document.getElementById("allo-prune-min-dbh");
+  const alloPruneRegionSelect = document.getElementById("allo-prune-region");
+  const alloPruneSideWrap = document.getElementById("allo-prune-side-wrap");
+  const alloPruneSideSelect = document.getElementById("allo-prune-side");
   const alloParameterCount = document.getElementById("allo-parameter-count");
   const alloRunButton = document.getElementById("allo-run-button");
   const alloProgress = document.getElementById("allo-progress");
@@ -264,6 +306,16 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   let groundAmbientTexture;
   let groundReliefLoading = false;
   let branchMeshes = [];
+  let selectionHighlightMesh = null;
+  let selectionHighlightMaterial = null;
+  let selectedBranchId = null;
+  let hoverHighlightMesh = null;
+  let hoverHighlightMaterial = null;
+  let hoveredBranchId = null;
+  let pruneHistory = [];
+  let originalTreeSnapshot = null;
+  let lastSimulatedMetrics = null;
+  let lastMetricsDbh = null;
   let materialPalette;
   let realisticBarkMaterials = [];
   let treeBounds;
@@ -534,9 +586,20 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
       tableHead.replaceChildren(headerRow);
     }
 
+    const idColumn = currentTable.headers.indexOf("LinkNumber");
     const bodyFragment = document.createDocumentFragment();
     pageRows.forEach(values => {
       const row = document.createElement("tr");
+      const rowId = idColumn >= 0 ? Number(values[idColumn]) : NaN;
+      if (Number.isFinite(rowId)) {
+        row.dataset.linkId = String(rowId);
+        if (rowId === selectedBranchId) row.classList.add("is-selected");
+        row.addEventListener("click", () => selectBranchSegment(rowId));
+        row.addEventListener("dblclick", () => {
+          selectBranchSegment(rowId);
+          setActiveView("3d");
+        });
+      }
       currentTable.headers.forEach((_, columnIndex) => {
         const cell = document.createElement("td");
         cell.textContent = values[columnIndex] || "";
@@ -554,6 +617,12 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   }
 
   function loadBranchTable(parsedTable) {
+    selectedBranchId = null;
+    pruneHistory = [];
+    originalTreeSnapshot = null;
+    lastSimulatedMetrics = null;
+    lastMetricsDbh = null;
+    updatePruneStatusUI();
     currentTable = { headers: parsedTable.headers, values: parsedTable.values };
     orientationSeed = Number.isInteger(fbaParameters.Randseed)
       ? fbaParameters.Randseed
@@ -1108,7 +1177,25 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
     }
   }
 
+  function disposeSelectionHighlight() {
+    if (selectionHighlightMesh) {
+      selectionHighlightMesh.dispose();
+      selectionHighlightMesh = null;
+    }
+  }
+
+  function disposeHoverHighlight() {
+    if (hoverHighlightMesh) {
+      hoverHighlightMesh.dispose();
+      hoverHighlightMesh = null;
+    }
+  }
+
   function clearTree() {
+    disposeSelectionHighlight();
+    disposeHoverHighlight();
+    hoveredBranchId = null;
+    if (canvas) canvas.style.cursor = "";
     if (shadowGenerator) branchMeshes.forEach(mesh => shadowGenerator.removeShadowCaster(mesh));
     branchMeshes.forEach(mesh => mesh.dispose());
     branchMeshes = [];
@@ -1117,6 +1204,546 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
     realisticBarkMaterials = [];
     segments.length = 0;
     branchesById.clear();
+  }
+
+  function updateSelectionTableHighlight() {
+    viewSelected3dButton.disabled = selectedBranchId === null;
+    for (const tr of tableBody.querySelectorAll("tr.is-selected")) {
+      tr.classList.remove("is-selected");
+    }
+    if (selectedBranchId !== null) {
+      const activeRow = tableBody.querySelector(`tr[data-link-id="${selectedBranchId}"]`);
+      if (activeRow) activeRow.classList.add("is-selected");
+    }
+  }
+
+  function collectDescendantIds(rootId, rows = activeRows) {
+    const childrenByParent = new Map();
+    for (const row of rows) {
+      let list = childrenByParent.get(row.parentId);
+      if (!list) {
+        list = [];
+        childrenByParent.set(row.parentId, list);
+      }
+      list.push(row.id);
+    }
+    const descendants = [];
+    const queue = [rootId];
+    const seen = new Set([rootId]);
+    for (let i = 0; i < queue.length; i += 1) {
+      const children = childrenByParent.get(queue[i]);
+      if (!children) continue;
+      for (const childId of children) {
+        if (seen.has(childId)) continue;
+        seen.add(childId);
+        descendants.push(childId);
+        queue.push(childId);
+      }
+    }
+    return descendants;
+  }
+
+  function captureTreeSnapshot() {
+    return {
+      rows: activeRows.map(row => ({
+        id: row.id,
+        length: row.length,
+        diam1: row.diam1,
+        diam2: row.diam2,
+        parentId: row.parentId,
+        vertAngle: row.vertAngle,
+        rotAngle: row.rotAngle,
+        finStructure: row.finStructure,
+        largest: row.largest,
+        level: row.level
+      })),
+      sourceRows: orientationSourceRows.map(row => ({ ...row })),
+      tableValues: currentTable.values.slice(),
+      selectedBranchId
+    };
+  }
+
+  function summarizeRenderedRows(rows, parameters) {
+    let twigVolume = 0;
+    let twigLength = 0;
+    let branchVolume = 0;
+    let branchLength = 0;
+    let woodVolume = 0;
+    let woodLength = 0;
+    let finStrucTotal = 0;
+    for (const row of rows) {
+      const volumeCm3 = Math.PI * row.length *
+        (row.diam1 ** 2 + row.diam2 ** 2 + row.diam1 * row.diam2) / 12;
+      if (row.diam1 <= parameters.MaxDiamTwig) {
+        twigVolume += volumeCm3;
+        twigLength += row.length;
+      }
+      if (row.diam1 <= parameters.MaxDiamBranch) {
+        branchVolume += volumeCm3;
+        branchLength += row.length;
+      }
+      if (row.diam1 > parameters.MaxDiamBranch) {
+        woodVolume += volumeCm3;
+        woodLength += row.length;
+      }
+      finStrucTotal += Math.max(0, row.finStructure || 0);
+    }
+    const twigWeight = twigVolume * parameters.DWperVTwig;
+    const branchWeight = branchVolume * parameters.DWperVBranch;
+    const woodWeight = woodVolume * parameters.DWperVWood;
+    const leafArea = finStrucTotal * parameters.Areaperleaf;
+    const leafWeight = leafArea / parameters.SLA;
+    const totalWeight = twigWeight + branchWeight + woodWeight + leafWeight;
+    return {
+      segments: rows.length,
+      length: twigLength + branchLength + woodLength,
+      twigWeight,
+      branchWeight,
+      woodWeight,
+      leafArea,
+      leafWeight,
+      totalWeight,
+      leafWeightRatio: totalWeight > 0 ? leafWeight / totalWeight : 0,
+      minCrownRadiusCm: Math.sqrt(Math.max(0.1, leafArea) / (Math.PI * parameters.MaxLAICanopy))
+    };
+  }
+
+  function applySimulatedMetricsToDOM(metrics) {
+    const outputValues = {
+      "metric-number-of-links": metricFormatter.format(metrics.Number_of_links),
+      "metric-total-length": metricFormatter.format(metrics.Total_length_cm / 100),
+      "metric-total-weight": metricFormatter.format(metrics.Total_weight_g / 1000),
+      "metric-leaf-weight": metricFormatter.format(metrics.Leaf_weight_g / 1000),
+      "metric-twig-weight": metricFormatter.format(metrics.Twig_weight_g / 1000),
+      "metric-branch-weight": metricFormatter.format(metrics.Branch_weight_g / 1000),
+      "metric-wood-weight": metricFormatter.format(metrics.Wood_weight_g / 1000),
+      "metric-cv-links": percentFormatter.format(metrics.cv_Nlinks * 100),
+      "metric-cv-length": percentFormatter.format(metrics.cv_length * 100),
+      "metric-cv-weight": percentFormatter.format(metrics.cv_weight * 100),
+      "metric-leaf-area": metricFormatter.format(metrics.Leafarea_cm2 / 10000),
+      "metric-leaf-weight-ratio": percentFormatter.format(metrics.Leaf_weight_ratio * 100),
+      "metric-min-crown-radius": metricFormatter.format(10 ** metrics.MinCrownRad)
+    };
+    for (const [id, value] of Object.entries(outputValues)) {
+      document.getElementById(id).textContent = value;
+    }
+  }
+
+  function updatePruneStatusUI() {
+    const hasPrunes = pruneHistory.length > 0 && originalTreeSnapshot !== null;
+    if (!hasPrunes) {
+      pruneStatusBar.hidden = true;
+      pruneStatusBar.removeAttribute("title");
+      treeMetricsMode.hidden = true;
+      metricGroupPrunedSection.hidden = true;
+      metricNumberOfLinksLabel.textContent = "Mean simulated segments";
+      metricTotalLengthLabel.textContent = "Mean branch length (m)";
+      if (lastSimulatedMetrics) {
+        hasTreeMetrics = true;
+        treeMetricsDbh.textContent = `${lastMetricsDbh} cm`;
+        applySimulatedMetricsToDOM(lastSimulatedMetrics);
+      } else {
+        hasTreeMetrics = false;
+      }
+      applyVisualizationSettings();
+      return;
+    }
+
+    const originalStats = summarizeRenderedRows(originalTreeSnapshot.rows, fbaParameters);
+    const currentStats = summarizeRenderedRows(activeRows, fbaParameters);
+    const removedSegments = Math.max(0, originalStats.segments - currentStats.segments);
+    const prunedWeightG = Math.max(0, originalStats.totalWeight - currentStats.totalWeight);
+    const prunedLeafWeightG = Math.max(0, originalStats.leafWeight - currentStats.leafWeight);
+    const prunedLengthCm = Math.max(0, originalStats.length - currentStats.length);
+    const prunedPercent = originalStats.totalWeight > 0
+      ? (prunedWeightG / originalStats.totalWeight) * 100
+      : 0;
+    const prunedWeightKg = prunedWeightG / 1000;
+
+    pruneStatusText.textContent =
+      `Pruned: ${metricFormatter.format(prunedWeightKg)} kg (${percentFormatter.format(prunedPercent)}%) · ${removedSegments.toLocaleString()} seg${removedSegments === 1 ? "" : "s"}`;
+    pruneStatusBar.title =
+      `${removedSegments.toLocaleString()} segments removed · ${metricFormatter.format(prunedLengthCm / 100)} m · Leaf mass removed: ${metricFormatter.format(prunedLeafWeightG / 1000)} kg`;
+    pruneStatusBar.hidden = false;
+
+    // Update Tree summary panel to reflect the pruned tree.
+    hasTreeMetrics = true;
+    treeMetricsError.hidden = true;
+    treeMetricsMode.textContent = "Pruned";
+    treeMetricsMode.hidden = false;
+    metricGroupPrunedSection.hidden = false;
+    metricNumberOfLinksLabel.textContent = "Remaining segments";
+    metricTotalLengthLabel.textContent = "Branch length (m)";
+    if (lastMetricsDbh !== null) {
+      treeMetricsDbh.textContent = `${lastMetricsDbh} cm`;
+    } else {
+      const root = activeRows.find(row => row.parentId === 0);
+      treeMetricsDbh.textContent = root ? `${metricFormatter.format(root.diam1)} cm` : "—";
+    }
+
+    const outputValues = {
+      "metric-number-of-links": currentStats.segments.toLocaleString(),
+      "metric-total-length": metricFormatter.format(currentStats.length / 100),
+      "metric-total-weight": metricFormatter.format(currentStats.totalWeight / 1000),
+      "metric-leaf-weight": metricFormatter.format(currentStats.leafWeight / 1000),
+      "metric-twig-weight": metricFormatter.format(currentStats.twigWeight / 1000),
+      "metric-branch-weight": metricFormatter.format(currentStats.branchWeight / 1000),
+      "metric-wood-weight": metricFormatter.format(currentStats.woodWeight / 1000),
+      "metric-cv-links": "—",
+      "metric-cv-length": "—",
+      "metric-cv-weight": "—",
+      "metric-leaf-area": metricFormatter.format(currentStats.leafArea / 10000),
+      "metric-leaf-weight-ratio": percentFormatter.format(currentStats.leafWeightRatio * 100),
+      "metric-min-crown-radius": metricFormatter.format(currentStats.minCrownRadiusCm),
+      "metric-pruned-segments": removedSegments.toLocaleString(),
+      "metric-pruned-weight": metricFormatter.format(prunedWeightKg),
+      "metric-pruned-percent": percentFormatter.format(prunedPercent),
+      "metric-pruned-leaf-weight": metricFormatter.format(prunedLeafWeightG / 1000),
+      "metric-pruned-length": metricFormatter.format(prunedLengthCm / 100),
+      "metric-original-weight": metricFormatter.format(originalStats.totalWeight / 1000)
+    };
+    for (const [id, value] of Object.entries(outputValues)) {
+      document.getElementById(id).textContent = value;
+    }
+    applyVisualizationSettings();
+  }
+
+  function updatePruneButtonState(segment) {
+    if (!segment || segment.parentId === 0) {
+      branchPruneButton.disabled = true;
+      branchPruneButton.textContent = "Prune";
+      branchPruneButton.title = "Cannot prune the root stem";
+      return;
+    }
+    const descendantCount = collectDescendantIds(segment.id).length;
+    const totalCount = descendantCount + 1;
+    branchPruneButton.disabled = false;
+    branchPruneButton.textContent = `Prune (${totalCount.toLocaleString()})`;
+    branchPruneButton.title = descendantCount
+      ? `Remove branch #${segment.id} and ${descendantCount.toLocaleString()} sub-branch${descendantCount === 1 ? "" : "es"}`
+      : `Remove branch #${segment.id}`;
+  }
+
+  function applyTreeSnapshot(snapshot) {
+    orientationSourceRows = snapshot.sourceRows.map(row => ({ ...row }));
+    currentTable.values = snapshot.tableValues.slice();
+    selectedBranchId = snapshot.selectedBranchId;
+    renderTable();
+    drawTree(snapshot.rows, true);
+    updatePruneStatusUI();
+  }
+
+  function computeSegmentWeightG(row, parameters, isRoot = false) {
+    const volumeCm3 = Math.PI * row.length *
+      (row.diam1 ** 2 + row.diam2 ** 2 + row.diam1 * row.diam2) / 12;
+    let weightG = 0;
+    if (row.diam1 <= parameters.MaxDiamTwig) weightG += volumeCm3 * parameters.DWperVTwig;
+    if (row.diam1 <= parameters.MaxDiamBranch) weightG += volumeCm3 * parameters.DWperVBranch;
+    if (row.diam1 > parameters.MaxDiamBranch) weightG += volumeCm3 * parameters.DWperVWood;
+    const finStruc = Math.max(0, row.finStructure || 0);
+    if (isRoot) {
+      weightG += (finStruc * parameters.FinrootL) / parameters.Specrol;
+    } else {
+      weightG += (finStruc * parameters.Areaperleaf) / parameters.SLA;
+    }
+    return weightG;
+  }
+
+  function computeWeightPrunePlan(targetPercent, region, side, rows = activeRows, isRoot = false) {
+    const root = rows.find(row => row.parentId === 0);
+    if (!root || rows.length <= 1) {
+      return { branchCount: 0, segmentCount: 0, weightG: 0, totalWeightG: 0, actualPercent: 0, removeIds: new Set() };
+    }
+
+    const rowById = new Map();
+    const childrenByParent = new Map();
+    const weightsById = new Map();
+    let totalWeightG = 0;
+    for (const row of rows) {
+      rowById.set(row.id, row);
+      const w = computeSegmentWeightG(row, fbaParameters, isRoot);
+      weightsById.set(row.id, w);
+      totalWeightG += w;
+      let children = childrenByParent.get(row.parentId);
+      if (!children) {
+        children = [];
+        childrenByParent.set(row.parentId, children);
+      }
+      children.push(row);
+    }
+
+    // Identify the main stem path so pruning removes whole lateral branches without disconnecting the trunk.
+    const stemIds = new Set([root.id]);
+    const hasLevelData = rows.some(row => Number.isFinite(row.level));
+    let currentStem = root;
+    while (currentStem) {
+      const children = childrenByParent.get(currentStem.id);
+      if (!children || !children.length) break;
+      let nextStem = null;
+      if (hasLevelData) {
+        nextStem = children.find(child => child.level === 1) || null;
+      } else {
+        nextStem = children.reduce((best, child) => (child.diam1 > best.diam1 ? child : best), children[0]);
+      }
+      if (!nextStem || stemIds.has(nextStem.id)) break;
+      stemIds.add(nextStem.id);
+      currentStem = nextStem;
+    }
+
+    const rootOrigin = root.start || BABYLON.Vector3.Zero();
+    const candidates = [];
+    for (const stemId of stemIds) {
+      const children = childrenByParent.get(stemId);
+      if (!children) continue;
+      for (const child of children) {
+        if (stemIds.has(child.id)) continue;
+        const ids = [];
+        const stack = [child.id];
+        let weightG = 0;
+        let sumWX = 0;
+        let sumWZ = 0;
+        let sumX = 0;
+        let sumZ = 0;
+        while (stack.length) {
+          const id = stack.pop();
+          const seg = rowById.get(id);
+          if (!seg) continue;
+          ids.push(id);
+          const w = weightsById.get(id) || 0;
+          weightG += w;
+          const midX = ((seg.start ? seg.start.x : rootOrigin.x) + (seg.end ? seg.end.x : rootOrigin.x)) * 0.5 - rootOrigin.x;
+          const midZ = ((seg.start ? seg.start.z : rootOrigin.z) + (seg.end ? seg.end.z : rootOrigin.z)) * 0.5 - rootOrigin.z;
+          sumWX += midX * w;
+          sumWZ += midZ * w;
+          sumX += midX;
+          sumZ += midZ;
+          const subChildren = childrenByParent.get(id);
+          if (subChildren) {
+            for (const sub of subChildren) stack.push(sub.id);
+          }
+        }
+        const relX = weightG > 0 ? sumWX / weightG : sumX / Math.max(1, ids.length);
+        const relZ = weightG > 0 ? sumWZ / weightG : sumZ / Math.max(1, ids.length);
+        candidates.push({
+          id: child.id,
+          ids,
+          weightG,
+          attachY: child.start ? child.start.y : 0,
+          relX,
+          relZ
+        });
+      }
+    }
+
+    if (!candidates.length || totalWeightG <= 0) {
+      return { branchCount: 0, segmentCount: 0, weightG: 0, totalWeightG, actualPercent: 0, removeIds: new Set() };
+    }
+
+    if (region === "bottom") {
+      candidates.sort((a, b) => a.attachY - b.attachY || a.id - b.id);
+    } else if (side === "right") {
+      candidates.sort((a, b) => b.relZ - a.relZ || a.id - b.id);
+    } else if (side === "left") {
+      candidates.sort((a, b) => a.relZ - b.relZ || a.id - b.id);
+    } else if (side === "front") {
+      candidates.sort((a, b) => b.relX - a.relX || a.id - b.id);
+    } else {
+      candidates.sort((a, b) => a.relX - b.relX || a.id - b.id);
+    }
+
+    const targetWeightG = totalWeightG * (targetPercent / 100);
+    const removeIds = new Set();
+    let branchCount = 0;
+    let selectedWeightG = 0;
+
+    for (const candidate of candidates) {
+      if (selectedWeightG >= targetWeightG) break;
+      if (branchCount > 0 && selectedWeightG + candidate.weightG > targetWeightG) {
+        const overshootDiff = Math.abs(selectedWeightG + candidate.weightG - targetWeightG);
+        const currentDiff = Math.abs(selectedWeightG - targetWeightG);
+        if (overshootDiff > currentDiff) break;
+      }
+      branchCount += 1;
+      selectedWeightG += candidate.weightG;
+      for (const id of candidate.ids) removeIds.add(id);
+    }
+
+    return {
+      branchCount,
+      segmentCount: removeIds.size,
+      weightG: selectedWeightG,
+      totalWeightG,
+      actualPercent: (selectedWeightG / totalWeightG) * 100,
+      removeIds
+    };
+  }
+
+  function applyBranchRemoval(removeIds) {
+    if (!removeIds.size) return;
+    const snapshot = captureTreeSnapshot();
+    if (!originalTreeSnapshot) originalTreeSnapshot = snapshot;
+    pruneHistory.push(snapshot);
+
+    const idColumn = currentTable.headers.indexOf("LinkNumber");
+    const nextRows = activeRows.filter(row => !removeIds.has(row.id));
+    orientationSourceRows = orientationSourceRows.filter(row => !removeIds.has(row.id));
+    if (idColumn >= 0) {
+      currentTable.values = currentTable.values.filter(
+        values => !removeIds.has(Number(values[idColumn]))
+      );
+    }
+    selectedBranchId = null;
+    visualizationSettings.showStructureSummary = true;
+    renderTable();
+    drawTree(nextRows, true);
+    updatePruneStatusUI();
+  }
+
+  function pruneSelectedBranch() {
+    if (selectedBranchId === null || !branchesById.has(selectedBranchId)) return;
+    const segment = branchesById.get(selectedBranchId);
+    if (segment.parentId === 0) return;
+
+    const removeIds = new Set(collectDescendantIds(segment.id));
+    removeIds.add(segment.id);
+    applyBranchRemoval(removeIds);
+  }
+
+  function undoLastPrune() {
+    if (!pruneHistory.length) return;
+    const previous = pruneHistory.pop();
+    if (!pruneHistory.length) originalTreeSnapshot = null;
+    applyTreeSnapshot(previous);
+  }
+
+  function restoreAllBranches() {
+    if (!originalTreeSnapshot) return;
+    const original = originalTreeSnapshot;
+    pruneHistory = [];
+    originalTreeSnapshot = null;
+    applyTreeSnapshot(original);
+  }
+
+  function updateBranchInspector(segment) {
+    if (!segment) {
+      branchInspector.hidden = true;
+      branchInspectorParent.disabled = true;
+      return;
+    }
+    branchInspectorTitle.textContent = `Branch segment #${segment.id}`;
+    if (segment.parentId > 0 && branchesById.has(segment.parentId)) {
+      branchInspectorParent.textContent = `#${segment.parentId}`;
+      branchInspectorParent.disabled = false;
+      branchInspectorParent.dataset.parentId = String(segment.parentId);
+    } else {
+      branchInspectorParent.textContent = segment.parentId === 0 ? "Root (0)" : String(segment.parentId);
+      branchInspectorParent.disabled = true;
+      delete branchInspectorParent.dataset.parentId;
+    }
+    branchInspectorLevel.textContent = Number.isFinite(segment.level) ? String(segment.level) : "—";
+    branchInspectorLength.textContent = `${metricFormatter.format(segment.length)} cm`;
+    branchInspectorDiameters.textContent = `${metricFormatter.format(segment.diam1)} → ${metricFormatter.format(segment.diam2)} cm`;
+    branchInspectorAngles.textContent = `${metricFormatter.format(segment.vertAngle)}° / ${metricFormatter.format(segment.rotAngle)}°`;
+    branchInspectorFinStruc.textContent = metricFormatter.format(segment.finStructure);
+    updatePruneButtonState(segment);
+    branchInspector.hidden = false;
+  }
+
+  function createSegmentHighlightMesh(name, segment, material, scaleFactor = 1.18) {
+    if (!segment || !scene || !segment.start || !segment.end) return null;
+    const rawLength = BABYLON.Vector3.Distance(segment.start, segment.end);
+    if (rawLength <= 0) return null;
+
+    const scale = treeScale;
+    const length = rawLength * scale;
+    const pad = Math.max(length * 0.015, 0.008);
+    const mesh = BABYLON.MeshBuilder.CreateCylinder(name, {
+      height: length + pad * 0.5,
+      diameterBottom: Math.max(segment.diam1 * scale * scaleFactor, segment.diam1 * scale + pad),
+      diameterTop: Math.max(segment.diam2 * scale * scaleFactor, segment.diam2 * scale + pad),
+      tessellation: 8,
+      subdivisions: 1
+    }, scene);
+    const scaledStart = segment.start.scale(scale);
+    const scaledEnd = segment.end.scale(scale);
+    const direction = scaledEnd.subtract(scaledStart).normalize();
+    mesh.position = scaledStart.add(scaledEnd).scale(0.5);
+    const alignment = BABYLON.Vector3.Cross(BABYLON.Axis.Y, direction);
+    if (alignment.lengthSquared() < 1e-10) {
+      mesh.rotationQuaternion = direction.y < 0
+        ? BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X, Math.PI)
+        : BABYLON.Quaternion.Identity();
+    } else {
+      alignment.normalize();
+      mesh.rotationQuaternion = BABYLON.Quaternion.RotationAxis(
+        alignment,
+        Math.acos(Math.max(-1, Math.min(1, direction.y)))
+      );
+    }
+    mesh.material = material;
+    mesh.isPickable = false;
+    mesh.receiveShadows = false;
+    mesh.freezeWorldMatrix();
+    return mesh;
+  }
+
+  function buildSelectionHighlight(segment) {
+    disposeSelectionHighlight();
+    if (!segment || !scene) return;
+    if (!selectionHighlightMaterial) {
+      selectionHighlightMaterial = new BABYLON.StandardMaterial("branch-selection-highlight", scene);
+      selectionHighlightMaterial.diffuseColor = BABYLON.Color3.FromHexString("#ffbf3c");
+      selectionHighlightMaterial.emissiveColor = BABYLON.Color3.FromHexString("#ffbf3c");
+      selectionHighlightMaterial.specularColor = BABYLON.Color3.Black();
+      selectionHighlightMaterial.disableLighting = true;
+      selectionHighlightMaterial.alpha = 0.9;
+      selectionHighlightMaterial.backFaceCulling = false;
+    }
+    selectionHighlightMesh = createSegmentHighlightMesh("branch-highlight", segment, selectionHighlightMaterial, 1.22);
+  }
+
+  function setHoveredBranch(branchId) {
+    const nextId = branchId !== null && branchId !== undefined && branchesById.has(branchId)
+      ? branchId
+      : null;
+    if (nextId === hoveredBranchId) return;
+    hoveredBranchId = nextId;
+    canvas.style.cursor = nextId !== null ? "pointer" : "";
+    disposeHoverHighlight();
+    if (nextId === null || nextId === selectedBranchId || !scene) return;
+    if (!hoverHighlightMaterial) {
+      hoverHighlightMaterial = new BABYLON.StandardMaterial("branch-hover-highlight", scene);
+      hoverHighlightMaterial.diffuseColor = BABYLON.Color3.FromHexString("#7dd3fc");
+      hoverHighlightMaterial.emissiveColor = BABYLON.Color3.FromHexString("#7dd3fc");
+      hoverHighlightMaterial.specularColor = BABYLON.Color3.Black();
+      hoverHighlightMaterial.disableLighting = true;
+      hoverHighlightMaterial.alpha = 0.58;
+      hoverHighlightMaterial.backFaceCulling = false;
+    }
+    hoverHighlightMesh = createSegmentHighlightMesh(
+      "branch-hover-highlight",
+      branchesById.get(nextId),
+      hoverHighlightMaterial,
+      1.16
+    );
+  }
+
+  function selectBranchSegment(branchId) {
+    if (hoveredBranchId !== null && branchId === hoveredBranchId) {
+      disposeHoverHighlight();
+    }
+    if (branchId === null || branchId === undefined || !branchesById.has(branchId)) {
+      selectedBranchId = null;
+      disposeSelectionHighlight();
+      updateBranchInspector(null);
+      updateSelectionTableHighlight();
+      return;
+    }
+    selectedBranchId = branchId;
+    const segment = branchesById.get(branchId);
+    buildSelectionHighlight(segment);
+    updateBranchInspector(segment);
+    updateSelectionTableHighlight();
   }
 
   function createBranchMaterial(color) {
@@ -1698,7 +2325,10 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
 
   function applyVisualizationSettings() {
     treeMetrics.hidden = !hasTreeMetrics || !visualizationSettings.showStructureSummary;
-    treeMetrics.classList.toggle("is-light-background", visualizationSettings.background === "white");
+    const isLight = visualizationSettings.background === "white";
+    treeMetrics.classList.toggle("is-light-background", isLight);
+    branchInspector.classList.toggle("is-light-background", isLight);
+    pruneStatusBar.classList.toggle("is-light-background", isLight);
     treeMetricsPin.hidden = !hasTreeMetrics || !visualizationSettings.showStructureSummary;
     treeMetricsShow.hidden = !hasTreeMetrics || visualizationSettings.showStructureSummary;
     treeMetricsShow.setAttribute("aria-expanded", String(visualizationSettings.showStructureSummary));
@@ -2119,8 +2749,10 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
         normals: new Float32Array(count * vertsPerSegment * 3),
         uvs: new Float32Array(count * vertsPerSegment * 2),
         indices: new Uint32Array(count * indicesPerSegment),
+        segmentIds: new Int32Array(count),
         vertOffset: 0,
-        indexOffset: 0
+        indexOffset: 0,
+        segOffset: 0
       };
     });
 
@@ -2217,6 +2849,7 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
         indices[iOff + 5] = b1;
         iOff += 6;
       }
+      bucket.segmentIds[bucket.segOffset++] = row.id;
       bucket.vertOffset += vertsPerSegment;
       bucket.indexOffset = iOff;
     }
@@ -2234,7 +2867,12 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
       mesh.material = palette[matIndex];
       mesh.overrideMaterialSideOrientation = BABYLON.Material.ClockWiseSideOrientation;
       mesh.receiveShadows = true;
-      mesh.isPickable = false;
+      mesh.isPickable = true;
+      mesh.metadata = {
+        isBranchMesh: true,
+        segmentIds: bucket.segmentIds,
+        facesPerSegment: sides * 2
+      };
       mesh.freezeWorldMatrix();
       if (shadowGenerator) shadowGenerator.addShadowCaster(mesh, false);
       branchMeshes.push(mesh);
@@ -2291,6 +2929,15 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
     createLeaves(activeRows, scale, fbaParameters.Randseed);
     const planeY = addGround(bounds);
     fitShadowToTree(bounds, scale, planeY);
+    if (selectedBranchId !== null && branchesById.has(selectedBranchId)) {
+      const selectedSegment = branchesById.get(selectedBranchId);
+      buildSelectionHighlight(selectedSegment);
+      updateBranchInspector(selectedSegment);
+    } else {
+      selectedBranchId = null;
+      updateBranchInspector(null);
+    }
+    updateSelectionTableHighlight();
     if (cameraState) {
       camera.setTarget(cameraState.target);
       camera.alpha = cameraState.alpha;
@@ -2311,31 +2958,17 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   }
 
   function updateTreeMetrics(dbh, parameters) {
+    lastMetricsDbh = dbh;
     hasTreeMetrics = true;
     applyVisualizationSettings();
     treeMetricsError.hidden = true;
     treeMetricsDbh.textContent = `${dbh} cm`;
     try {
       const metrics = fbaSingleTreeSimulation(dbh, parameters);
-      const outputValues = {
-        "metric-number-of-links": metricFormatter.format(metrics.Number_of_links),
-        "metric-total-length": metricFormatter.format(metrics.Total_length_cm / 100),
-        "metric-total-weight": metricFormatter.format(metrics.Total_weight_g / 1000),
-        "metric-leaf-weight": metricFormatter.format(metrics.Leaf_weight_g / 1000),
-        "metric-twig-weight": metricFormatter.format(metrics.Twig_weight_g / 1000),
-        "metric-branch-weight": metricFormatter.format(metrics.Branch_weight_g / 1000),
-        "metric-wood-weight": metricFormatter.format(metrics.Wood_weight_g / 1000),
-        "metric-cv-links": percentFormatter.format(metrics.cv_Nlinks * 100),
-        "metric-cv-length": percentFormatter.format(metrics.cv_length * 100),
-        "metric-cv-weight": percentFormatter.format(metrics.cv_weight * 100),
-        "metric-leaf-area": metricFormatter.format(metrics.Leafarea_cm2 / 10000),
-        "metric-leaf-weight-ratio": percentFormatter.format(metrics.Leaf_weight_ratio * 100),
-        "metric-min-crown-radius": metricFormatter.format(10 ** metrics.MinCrownRad)
-      };
-      for (const [id, value] of Object.entries(outputValues)) {
-        document.getElementById(id).textContent = value;
-      }
+      lastSimulatedMetrics = metrics;
+      applySimulatedMetricsToDOM(metrics);
     } catch (error) {
+      lastSimulatedMetrics = null;
       treeMetricsError.textContent = error.message || "The FBA tree metrics could not be calculated.";
       treeMetricsError.hidden = false;
     }
@@ -2388,6 +3021,65 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
     shadowGenerator.normalBias = 0.02;
     const shadowMap = shadowGenerator.getShadowMap();
     if (shadowMap) shadowMap.refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+
+    const isBranchMeshPredicate = mesh => Boolean(mesh.metadata && mesh.metadata.isBranchMesh);
+    const pickBranchIdAtPointer = () => {
+      const pick = scene.pick(scene.pointerX, scene.pointerY, isBranchMeshPredicate);
+      if (pick && pick.hit && pick.pickedMesh && pick.pickedMesh.metadata && pick.faceId >= 0) {
+        const { segmentIds, facesPerSegment } = pick.pickedMesh.metadata;
+        return segmentIds[Math.floor(pick.faceId / facesPerSegment)] ?? null;
+      }
+      return null;
+    };
+
+    let hoverPickRaf = 0;
+    let pointerDownX = 0;
+    let pointerDownY = 0;
+    let pointerDownButton = -1;
+    canvas.addEventListener("pointerleave", () => {
+      if (hoverPickRaf) {
+        window.cancelAnimationFrame(hoverPickRaf);
+        hoverPickRaf = 0;
+      }
+      setHoveredBranch(null);
+    });
+    scene.onPointerObservable.add(pointerInfo => {
+      const event = pointerInfo.event;
+      if (pointerInfo.type === BABYLON.PointerEventTypes.POINTERMOVE) {
+        if (event.buttons !== 0 || parameterDialog.open || displaySettingsDialog.open || pruneWeightDialog.open) {
+          if (hoverPickRaf) {
+            window.cancelAnimationFrame(hoverPickRaf);
+            hoverPickRaf = 0;
+          }
+          setHoveredBranch(null);
+          return;
+        }
+        if (hoverPickRaf) return;
+        hoverPickRaf = window.requestAnimationFrame(() => {
+          hoverPickRaf = 0;
+          if (!scene || scene.isDisposed || !branchMeshes.length) return;
+          setHoveredBranch(pickBranchIdAtPointer());
+        });
+        return;
+      }
+      if (pointerInfo.type === BABYLON.PointerEventTypes.POINTERDOWN) {
+        pointerDownX = event.clientX;
+        pointerDownY = event.clientY;
+        pointerDownButton = event.button;
+        return;
+      }
+      if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERUP || pointerDownButton !== 0) {
+        return;
+      }
+      pointerDownButton = -1;
+      if (Math.hypot(event.clientX - pointerDownX, event.clientY - pointerDownY) >= 5) return;
+      const branchId = pickBranchIdAtPointer();
+      if (branchId !== null) {
+        selectBranchSegment(branchId);
+        return;
+      }
+      if (selectedBranchId !== null) selectBranchSegment(null);
+    });
 
     engine.runRenderLoop(() => {
       if (autoRotationEnabled) camera.alpha += Math.min(engine.getDeltaTime(), 50) * 0.0001;
@@ -2557,6 +3249,78 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   });
   displaySettingsDialog.addEventListener("click", event => {
     if (event.target === displaySettingsDialog) displaySettingsDialog.close();
+  });
+
+  function readPruneWeightForm() {
+    const percent = Number(pruneWeightPercentInput.value);
+    const region = document.querySelector('input[name="prune-region"]:checked').value;
+    const side = document.querySelector('input[name="prune-side"]:checked').value;
+    return { percent, region, side };
+  }
+
+  function updatePruneWeightPreview() {
+    const { percent, region, side } = readPruneWeightForm();
+    pruneSideOptions.hidden = region !== "side";
+    pruneWeightError.hidden = true;
+
+    if (!activeRows.length || activeRows.length <= 1) {
+      pruneWeightError.textContent = "No lateral branches are available to prune.";
+      pruneWeightError.hidden = false;
+      prunePreviewBranches.textContent = "0";
+      prunePreviewSegments.textContent = "0";
+      prunePreviewMass.textContent = "0 kg";
+      prunePreviewPercent.textContent = "0%";
+      applyPruneWeightButton.disabled = true;
+      return null;
+    }
+    if (!Number.isFinite(percent) || percent < 1 || percent > 95) {
+      pruneWeightError.textContent = "Enter a target percentage between 1 and 95%.";
+      pruneWeightError.hidden = false;
+      prunePreviewBranches.textContent = "—";
+      prunePreviewSegments.textContent = "—";
+      prunePreviewMass.textContent = "—";
+      prunePreviewPercent.textContent = "—";
+      applyPruneWeightButton.disabled = true;
+      return null;
+    }
+    const plan = computeWeightPrunePlan(percent, region, side);
+    prunePreviewBranches.textContent = plan.branchCount.toLocaleString();
+    prunePreviewSegments.textContent = plan.segmentCount.toLocaleString();
+    prunePreviewMass.textContent = `${metricFormatter.format(plan.weightG / 1000)} kg`;
+    prunePreviewPercent.textContent = `${percentFormatter.format(plan.actualPercent)}%`;
+    applyPruneWeightButton.disabled = plan.segmentCount === 0;
+    return plan;
+  }
+
+  openPruneWeightButton.addEventListener("click", () => {
+    setHoveredBranch(null);
+    updatePruneWeightPreview();
+    pruneWeightDialog.showModal();
+  });
+  document.getElementById("close-prune-weight").addEventListener("click", () => pruneWeightDialog.close());
+  document.getElementById("cancel-prune-weight").addEventListener("click", () => pruneWeightDialog.close());
+  pruneWeightDialog.addEventListener("click", event => {
+    if (event.target === pruneWeightDialog) pruneWeightDialog.close();
+  });
+  pruneWeightRange.addEventListener("input", () => {
+    pruneWeightPercentInput.value = pruneWeightRange.value;
+    updatePruneWeightPreview();
+  });
+  pruneWeightPercentInput.addEventListener("input", () => {
+    const val = Number(pruneWeightPercentInput.value);
+    if (Number.isFinite(val)) {
+      pruneWeightRange.value = String(Math.max(1, Math.min(90, val)));
+    }
+    updatePruneWeightPreview();
+  });
+  for (const input of document.querySelectorAll('input[name="prune-region"], input[name="prune-side"]')) {
+    input.addEventListener("change", updatePruneWeightPreview);
+  }
+  applyPruneWeightButton.addEventListener("click", () => {
+    const plan = updatePruneWeightPreview();
+    if (!plan || !plan.segmentCount) return;
+    pruneWeightDialog.close();
+    applyBranchRemoval(plan.removeIds);
   });
   const uploadParametersInput = document.getElementById("upload-parameters");
   const downloadParametersButton = document.getElementById("download-parameters");
@@ -2933,6 +3697,8 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   fileInput.addEventListener("change", async event => {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
+    lastSimulatedMetrics = null;
+    lastMetricsDbh = null;
     hasTreeMetrics = false;
     treeMetrics.hidden = true;
     treeMetricsPin.hidden = true;
@@ -3034,6 +3800,53 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
   }
   view3dButton.addEventListener("click", () => setActiveView("3d"));
   viewTableButton.addEventListener("click", () => setActiveView("table"));
+  viewSelected3dButton.addEventListener("click", () => setActiveView("3d"));
+  branchInspectorClose.addEventListener("click", () => selectBranchSegment(null));
+  branchPruneButton.addEventListener("click", pruneSelectedBranch);
+  pruneUndoButton.addEventListener("click", undoLastPrune);
+  pruneRestoreButton.addEventListener("click", restoreAllBranches);
+  summaryPruneUndoButton.addEventListener("click", undoLastPrune);
+  summaryPruneRestoreButton.addEventListener("click", restoreAllBranches);
+  branchInspectorParent.addEventListener("click", () => {
+    const parentId = Number(branchInspectorParent.dataset.parentId);
+    if (Number.isFinite(parentId) && branchesById.has(parentId)) {
+      selectBranchSegment(parentId);
+    }
+  });
+  branchInspectorShowTable.addEventListener("click", () => {
+    if (selectedBranchId === null) return;
+    const idColumn = currentTable.headers.indexOf("LinkNumber");
+    if (idColumn >= 0) {
+      let query = tableSearch.value.trim().toLocaleLowerCase();
+      let matchingRows = currentTable.values.filter(values =>
+        !query || values.some(value => value.toLocaleLowerCase().includes(query))
+      );
+      let rowIndex = matchingRows.findIndex(values => Number(values[idColumn]) === selectedBranchId);
+      if (rowIndex < 0 && query) {
+        tableSearch.value = "";
+        query = "";
+        matchingRows = currentTable.values;
+        rowIndex = matchingRows.findIndex(values => Number(values[idColumn]) === selectedBranchId);
+      }
+      if (rowIndex >= 0) {
+        currentPage = Math.floor(rowIndex / pageSize) + 1;
+      }
+    }
+    setActiveView("table");
+    const activeRow = tableBody.querySelector(`tr[data-link-id="${selectedBranchId}"]`);
+    if (activeRow) activeRow.scrollIntoView({ block: "center" });
+  });
+  window.addEventListener("keydown", event => {
+    if (
+      event.key === "Escape" &&
+      selectedBranchId !== null &&
+      !parameterDialog.open &&
+      !displaySettingsDialog.open &&
+      !pruneWeightDialog.open
+    ) {
+      selectBranchSegment(null);
+    }
+  });
 
   function setActivePage(page) {
     const pages = [
@@ -3071,6 +3884,17 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
       alloSeedInput.value = String(defaultFbaParameters.Randseed ?? 42);
     }
   });
+
+  function syncAllometricPruneControls() {
+    const enabled = alloPruneEnabledInput.checked;
+    alloPruneFields.hidden = !enabled;
+    alloPruneMinDbhWrap.hidden = !enabled || alloPruneScopeSelect.value !== "from-dbh";
+    alloPruneSideWrap.hidden = !enabled || alloPruneRegionSelect.value !== "side";
+  }
+  alloPruneEnabledInput.addEventListener("change", syncAllometricPruneControls);
+  alloPruneScopeSelect.addEventListener("change", syncAllometricPruneControls);
+  alloPruneRegionSelect.addEventListener("change", syncAllometricPruneControls);
+  syncAllometricPruneControls();
 
   function formatCompactTick(value) {
     if (value >= 1e6) return `${metricFormatter.format(value / 1e6)}M`;
@@ -3443,6 +4267,12 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
     const roShoSel = Number(alloModeSelect.value);
     const seedRaw = alloSeedInput.value.trim();
     const randseed = alloUseSeedInput.checked && seedRaw ? Number(seedRaw) : null;
+    const pruneEnabled = alloPruneEnabledInput.checked;
+    const pruneScope = alloPruneScopeSelect.value;
+    const prunePercent = Number(alloPrunePercentInput.value);
+    const pruneMinDbh = Number(alloPruneMinDbhInput.value);
+    const pruneRegion = alloPruneRegionSelect.value;
+    const pruneSide = alloPruneSideSelect.value;
 
     if (!Number.isFinite(dlow) || !Number.isFinite(dhigh) || dlow < minTreeDiameterCm || dhigh > maxTreeDiameterCm || dlow >= dhigh) {
       alloError.textContent = `Enter a valid DBH range between ${minTreeDiameterCm} and ${maxTreeDiameterCm} cm with lowest DBH smaller than highest DBH.`;
@@ -3464,6 +4294,53 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
       alloError.hidden = false;
       return;
     }
+    if (pruneEnabled && (!Number.isFinite(prunePercent) || prunePercent < 1 || prunePercent > 95)) {
+      alloError.textContent = "Weight to prune must be between 1 and 95%.";
+      alloError.hidden = false;
+      return;
+    }
+    if (pruneEnabled && pruneScope === "from-dbh" && (!Number.isFinite(pruneMinDbh) || pruneMinDbh < minTreeDiameterCm || pruneMinDbh > maxTreeDiameterCm)) {
+      alloError.textContent = `Start pruning DBH must be between ${minTreeDiameterCm} and ${maxTreeDiameterCm} cm.`;
+      alloError.hidden = false;
+      return;
+    }
+
+    const pruneSpecies = getSpecies({
+      speciesName: selectedSpecies,
+      branches: {
+        plagio_max_angle: fbaParameters.plagio_max_angle,
+        ortho_bending_angle: fbaParameters.ortho_bending_angle,
+        bending_var_angle: fbaParameters.bending_var_angle,
+        twig_angle: fbaParameters.twig_angle
+      }
+    });
+    const isRoot = roShoSel === 0;
+    const transformBranches = pruneEnabled
+      ? (rawBranches, initialDiameter, iterationSeed) => {
+        if (pruneScope === "from-dbh" && initialDiameter < pruneMinDbh) {
+          return rawBranches;
+        }
+        const treeBranches = constructTree(rawBranches, pruneSpecies, { seed: iterationSeed }).trees[0].branches;
+        const byId = new Map(treeBranches.map(branch => [branch.LinkNumber, branch]));
+        const pruneRows = treeBranches.map(branch => {
+          const parent = branch.ConnectedTo > 0 ? byId.get(branch.ConnectedTo) : null;
+          return {
+            id: branch.LinkNumber,
+            parentId: branch.ConnectedTo,
+            length: branch.Length * 100,
+            diam1: branch.Diam1 * 100,
+            diam2: branch.Diam2 * 100,
+            finStructure: branch.FinStruc,
+            level: branch.Level,
+            start: parent ? { x: parent.TopX, y: parent.TopY, z: parent.TopZ } : { x: 0, y: 0, z: 0 },
+            end: { x: branch.TopX, y: branch.TopY, z: branch.TopZ }
+          };
+        });
+        const plan = computeWeightPrunePlan(prunePercent, pruneRegion, pruneSide, pruneRows, isRoot);
+        if (!plan.removeIds.size) return rawBranches;
+        return rawBranches.filter(branch => !plan.removeIds.has(branch.LinkNumber));
+      }
+      : undefined;
 
     alloRunButton.disabled = true;
     alloRunButton.textContent = "Running…";
@@ -3481,11 +4358,16 @@ import { loadDwaaExrRGBA, loadReliefMaps } from "./materials/dwaaExrDecoder.js";
           Ncal: ncal,
           RoShoSel: roShoSel,
           NLogstep: alloLogstepInput.checked ? 1 : 0,
-          Randseed: randseed
+          Randseed: randseed,
+          transformBranches
         });
         const modeLabel = roShoSel === 1 ? "Shoot" : "Root";
         const seedLabel = randseed === null ? "random seed" : `seed ${randseed}`;
-        alloRunSource.textContent = `${selectedSpecies} · ${modeLabel} · ${dlow}–${dhigh} cm · ${seedLabel}`;
+        const sideLabels = { right: "right (+Z)", left: "left (−Z)", front: "front (+X)", back: "back (−X)" };
+        const pruneLabel = pruneEnabled
+          ? ` · pruned ${percentFormatter.format(prunePercent)}% ${pruneRegion === "side" ? sideLabels[pruneSide] : "bottom"} (${pruneScope === "from-dbh" ? `≥ ${pruneMinDbh} cm` : "all DBH"})`
+          : "";
+        alloRunSource.textContent = `${selectedSpecies} · ${modeLabel} · ${dlow}–${dhigh} cm · ${seedLabel}${pruneLabel}`;
         alloProgressFill.style.width = "100%";
         alloProgressLabel.textContent = `Completed ${rows.length} DBH steps.`;
         renderAllometricPlot(fbaPlot(rows));

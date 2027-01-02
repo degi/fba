@@ -90,6 +90,7 @@
             <input id="leaf-size" type="number" min="1" max="100" step="1" value="10" required>
           </label>
           <button class="display-settings-button" id="open-display-settings" type="button">Rendering settings</button>
+          <button class="display-settings-button" id="open-prune-weight" type="button">Prune by weight…</button>
         </section>
 
       </aside>
@@ -105,10 +106,33 @@
         <div class="view-content" id="three-d-view" role="tabpanel" aria-labelledby="view-3d">
           <div class="canvas-wrap">
             <canvas id="render-canvas" aria-label="Interactive 3D tree branches"></canvas>
+            <section class="branch-inspector" id="branch-inspector" aria-live="polite" hidden>
+              <header class="branch-inspector-header">
+                <h3 id="branch-inspector-title">Branch segment</h3>
+                <button class="branch-inspector-close" id="branch-inspector-close" type="button" aria-label="Clear branch selection" title="Clear selection">×</button>
+              </header>
+              <dl class="branch-inspector-grid">
+                <div><dt>Connected to</dt><dd><button class="branch-link-button" id="branch-inspector-parent" type="button">—</button></dd></div>
+                <div><dt>Level</dt><dd id="branch-inspector-level">—</dd></div>
+                <div><dt>Length</dt><dd id="branch-inspector-length">—</dd></div>
+                <div><dt>Diameters</dt><dd id="branch-inspector-diameters">—</dd></div>
+                <div><dt>Angles (V / R)</dt><dd id="branch-inspector-angles">—</dd></div>
+                <div><dt>FinStruc</dt><dd id="branch-inspector-finstruc">—</dd></div>
+              </dl>
+              <div class="branch-inspector-actions">
+                <button class="branch-inspector-action" id="branch-inspector-show-table" type="button">Show in table</button>
+                <button class="branch-inspector-action branch-inspector-action--prune" id="branch-prune-button" type="button">Prune</button>
+              </div>
+            </section>
+            <div class="prune-status-bar" id="prune-status-bar" aria-live="polite" hidden>
+              <span id="prune-status-text">Pruned</span>
+              <button class="prune-status-button" id="prune-undo-button" type="button">Undo</button>
+              <button class="prune-status-button" id="prune-restore-button" type="button">Restore</button>
+            </div>
             <section class="tree-metrics" id="tree-metrics" aria-live="polite" hidden>
               <header class="tree-metrics-header">
                 <div>
-                  <h3>Tree summary</h3>
+                  <h3>Tree summary <span class="tree-metrics-mode" id="tree-metrics-mode" hidden></span></h3>
                 </div>
                 <div class="tree-metrics-header-actions">
                   <button class="summary-pin-button" id="tree-metrics-pin" type="button" aria-label="Pin tree summary" aria-pressed="false" title="Pin summary">
@@ -125,8 +149,8 @@
                     <div><dt>Rendered segments</dt><dd id="segment-count">—</dd></div>
                     <div><dt>Rendered leaves</dt><dd id="terminal-count">—</dd></div>
                     <div><dt>Rendered tree height</dt><dd id="tree-height">—</dd></div>
-                    <div><dt>Mean simulated segments</dt><dd id="metric-number-of-links">—</dd></div>
-                    <div><dt>Mean branch length (m)</dt><dd id="metric-total-length">—</dd></div>
+                    <div><dt id="metric-number-of-links-label">Mean simulated segments</dt><dd id="metric-number-of-links">—</dd></div>
+                    <div><dt id="metric-total-length-label">Mean branch length (m)</dt><dd id="metric-total-length">—</dd></div>
                   </dl>
                 </section>
                 <section class="tree-metrics-group" aria-labelledby="metric-group-mass">
@@ -153,6 +177,23 @@
                   <dl class="tree-metrics-grid">
                     <div><dt>Leaf area (m²)</dt><dd id="metric-leaf-area">—</dd></div>
                     <div><dt>Minimum crown radius (cm)</dt><dd id="metric-min-crown-radius">—</dd></div>
+                  </dl>
+                </section>
+                <section class="tree-metrics-group tree-metrics-group--pruned" id="metric-group-pruned-section" aria-labelledby="metric-group-pruned" hidden>
+                  <div class="tree-metrics-pruned-header">
+                    <h4 id="metric-group-pruned">Pruned branches</h4>
+                    <div class="tree-metrics-pruned-actions">
+                      <button class="prune-status-button" id="summary-prune-undo-button" type="button">Undo</button>
+                      <button class="prune-status-button" id="summary-prune-restore-button" type="button">Restore pruned branches</button>
+                    </div>
+                  </div>
+                  <dl class="tree-metrics-grid tree-metrics-grid--three">
+                    <div><dt>Pruned segments</dt><dd id="metric-pruned-segments">—</dd></div>
+                    <div><dt>Pruned mass (kg)</dt><dd id="metric-pruned-weight">—</dd></div>
+                    <div><dt>Pruned mass share (%)</dt><dd id="metric-pruned-percent">—</dd></div>
+                    <div><dt>Pruned leaf mass (kg)</dt><dd id="metric-pruned-leaf-weight">—</dd></div>
+                    <div><dt>Pruned length (m)</dt><dd id="metric-pruned-length">—</dd></div>
+                    <div><dt>Original mass (kg)</dt><dd id="metric-original-weight">—</dd></div>
                   </dl>
                 </section>
               </div>
@@ -186,6 +227,7 @@
               <span class="table-source" id="table-source">Generating tree…</span>
               <label class="table-action-button" for="file-input">Upload TSV</label>
               <input id="file-input" type="file" accept=".txt,.tsv,text/plain,text/tab-separated-values">
+              <button class="table-action-button" id="view-selected-3d" type="button" disabled>View in 3D</button>
               <button class="table-action-button" id="download-table" type="button" disabled>Download TSV</button>
             </div>
           </div>
@@ -258,6 +300,41 @@
                 <input id="allo-seed-input" type="number" step="1" value="42">
               </label>
             </div>
+            <fieldset class="allo-prune-panel">
+              <legend>Pruning</legend>
+              <label class="leaf-toggle allo-prune-toggle" for="allo-prune-enabled">
+                <input id="allo-prune-enabled" type="checkbox">
+                <span>Apply pruning by weight</span>
+              </label>
+              <div class="allo-prune-fields" id="allo-prune-fields" hidden>
+                <label for="allo-prune-scope">Apply to
+                  <select id="allo-prune-scope">
+                    <option value="all" selected>All generated trees</option>
+                    <option value="from-dbh">From DBH (cm)</option>
+                  </select>
+                </label>
+                <label for="allo-prune-percent">Weight to prune (%)
+                  <input id="allo-prune-percent" type="number" min="1" max="95" step="0.5" value="20">
+                </label>
+                <label id="allo-prune-min-dbh-wrap" for="allo-prune-min-dbh" hidden>Start from DBH (cm)
+                  <input id="allo-prune-min-dbh" type="number" min="2" max="200" step="0.5" value="10">
+                </label>
+                <label for="allo-prune-region">Part to prune
+                  <select id="allo-prune-region">
+                    <option value="bottom" selected>From the bottom</option>
+                    <option value="side">From one side</option>
+                  </select>
+                </label>
+                <label id="allo-prune-side-wrap" for="allo-prune-side" hidden>Side of the tree
+                  <select id="allo-prune-side">
+                    <option value="right" selected>Right (+Z)</option>
+                    <option value="left">Left (−Z)</option>
+                    <option value="front">Front (+X)</option>
+                    <option value="back">Back (−X)</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
             <button class="parameters-button" id="allo-open-parameters" type="button">Modify FBA parameters <span id="allo-parameter-count">Default</span></button>
             <button class="generate-button" id="allo-run-button" type="button">Run allometric model</button>
             <div class="allo-progress" id="allo-progress" hidden>
@@ -370,10 +447,13 @@
               <li><strong>Branch orientation:</strong> Adjust <code>plagio_max_angle</code>, <code>twig_angle</code>, <code>ortho_bending_angle</code>, and <code>bending_var_angle</code> (<code>0–90°</code>) to reorient current branches without changing segment lengths or topology.</li>
               <li><strong>Leaves:</strong> Toggle <strong>Show leaves</strong> to place <code>Math.round(FinStruc)</code> leaves along each segment, scaled around <strong>Average leaf length</strong> (<code>1–100 cm</code>).</li>
               <li><strong>Rendering settings:</strong> Choose bark textures, leaf silhouettes, background (Blank white, Colorize, or Realistic sky/ground), and ground grid visibility.</li>
+              <li><strong>Prune by weight…:</strong> Remove whole lateral branches (and their sub-branches) from the main stem until reaching a target share (<code>1–95%</code>) of current tree mass — either <strong>from the bottom</strong> (lowest attachment height first) or <strong>from one side</strong> (<code>Right +Z</code>, <code>Left −Z</code>, <code>Front +X</code>, or <code>Back −X</code>). Includes a live preview before applying.</li>
             </ul>
-            <h3>3D view &amp; Branch table</h3>
+            <h3>3D view, branch selection &amp; Branch table</h3>
             <ul>
               <li><strong>Camera controls:</strong> Drag to orbit, scroll to zoom, and right-drag to pan. Use the top-right buttons inside the canvas to reset the view or toggle continuous rotation.</li>
+              <li><strong>Hover, select &amp; prune segments:</strong> Hover over any branch segment in 3D to highlight it in sky blue; click it (or click a row in <strong>Branch table</strong>) to select it in amber gold and open the inspector card showing parent link, level, length, diameters, angles, and <code>FinStruc</code>. Click <strong>Prune</strong> to remove the selected branch and all its sub-branches (root stem is protected). Use <strong>Show in table</strong> / <strong>View in 3D</strong> to jump between views, or press <code>Escape</code> to clear selection.</li>
+              <li><strong>Pruned info &amp; undo/restore:</strong> After pruning, a persistent status bar displays total pruned mass (kg), percentage share, and removed segment count alongside <strong>Undo</strong> and <strong>Restore</strong> buttons. <strong>Tree summary</strong> updates automatically with a <strong>Pruned</strong> badge, recalculated remaining biomass/length/crown metrics, and a <strong>Pruned branches</strong> breakdown with <strong>Undo</strong> and <strong>Restore pruned branches</strong> controls.</li>
               <li><strong>Tree summary:</strong> Hover or focus <strong>Tree summary info</strong> at the bottom-right edge to view rendered counts alongside simulation means (structure, mass, variation CVs, foliage, and crown radius). Click the pin icon to keep it open.</li>
               <li><strong>Branch table:</strong> Search, paginate, upload a TSV branch file, or download the complete current table as TSV.</li>
             </ul>
@@ -386,6 +466,7 @@
             <ul>
               <li><strong>Component:</strong> Choose <strong>Shoot</strong> (biomass, length, leaf area, leaf weight ratio, and minimum crown radius) or <strong>Root</strong> (root length, weight, specific length, and relative fine-root length).</li>
               <li><strong>Defaults:</strong> <code>DBH steps = 10</code>, <code>Iterations / step = 10</code>, range <code>2–50 cm</code>, logarithmic DBH spacing enabled.</li>
+              <li><strong>Pruning options:</strong> Enable <strong>Apply pruning by weight</strong> to prune each generated realization before averaging and fitting equations. Apply to <strong>All generated trees</strong> or <strong>From DBH (cm)</strong> (trees below the threshold remain unpruned), choose a target percentage (<code>1–95%</code>), and prune <strong>From the bottom</strong> or <strong>From one side</strong> (<code>Right +Z</code>, <code>Left −Z</code>, <code>Front +X</code>, or <code>Back −X</code>).</li>
               <li><strong>Chart &amp; equations:</strong> Displays an interactive log-log plot with hover tooltips, a paired power-law table (<code>y = a · D^b</code>), a separate linear equation card for <strong>Crown radius</strong> (<code>y = a + b · D</code>), and the mean leaf weight ratio.</li>
               <li><strong>Simulation table:</strong> Lists every DBH step with units in parentheses in the display headers and exports raw keys via <strong>Download TSV</strong>.</li>
             </ul>
@@ -748,6 +829,61 @@ parameters:
         <div>
           <button class="dialog-cancel" id="cancel-display-settings" type="button">Cancel</button>
           <button class="dialog-apply" id="apply-display-settings" type="button">Apply settings</button>
+        </div>
+      </footer>
+    </dialog>
+    <dialog class="parameter-dialog prune-weight-dialog" id="prune-weight-dialog" aria-labelledby="prune-weight-title">
+      <header class="dialog-header">
+        <div>
+          <span class="eyebrow">TREE PROFILE MODIFIER</span>
+          <h2 id="prune-weight-title">Prune branches by weight</h2>
+        </div>
+        <button class="dialog-close" id="close-prune-weight" type="button" aria-label="Close prune by weight">×</button>
+      </header>
+      <p class="dialog-intro">Remove whole lateral branches (and their sub-branches) from the main stem until the target share of the current tree mass is reached.</p>
+      <div class="prune-weight-content">
+        <div class="parameter-error" id="prune-weight-error" role="alert" hidden></div>
+        <label class="prune-weight-field" for="prune-weight-percent">
+          <span>Target weight to prune (% of current tree mass)</span>
+          <div class="prune-weight-range-row">
+            <input id="prune-weight-range" type="range" min="1" max="90" step="1" value="20" aria-label="Target weight to prune slider">
+            <input id="prune-weight-percent" type="number" min="1" max="95" step="0.5" value="20" required>
+          </div>
+        </label>
+        <fieldset class="prune-region-options">
+          <legend>Which part of branches to prune?</legend>
+          <div class="prune-region-choices">
+            <label class="prune-region-choice">
+              <input type="radio" name="prune-region" value="bottom" checked>
+              <span><strong>From the bottom</strong><small>Lowest branches attached along the main stem first</small></span>
+            </label>
+            <label class="prune-region-choice">
+              <input type="radio" name="prune-region" value="side">
+              <span><strong>From one side</strong><small>Branches extending furthest toward the chosen side first</small></span>
+            </label>
+          </div>
+        </fieldset>
+        <fieldset class="prune-side-options" id="prune-side-options" hidden>
+          <legend>Select side of the tree</legend>
+          <div class="prune-side-choices">
+            <label><input type="radio" name="prune-side" value="right" checked><span>Right (+Z)</span></label>
+            <label><input type="radio" name="prune-side" value="left"><span>Left (−Z)</span></label>
+            <label><input type="radio" name="prune-side" value="front"><span>Front (+X)</span></label>
+            <label><input type="radio" name="prune-side" value="back"><span>Back (−X)</span></label>
+          </div>
+        </fieldset>
+        <div class="prune-weight-preview" id="prune-weight-preview" aria-live="polite">
+          <div><span>Branches to prune</span><strong id="prune-preview-branches">—</strong></div>
+          <div><span>Segments removed</span><strong id="prune-preview-segments">—</strong></div>
+          <div><span>Estimated mass</span><strong id="prune-preview-mass">—</strong></div>
+          <div><span>Actual share</span><strong id="prune-preview-percent">—</strong></div>
+        </div>
+      </div>
+      <footer class="dialog-footer">
+        <span></span>
+        <div>
+          <button class="dialog-cancel" id="cancel-prune-weight" type="button">Cancel</button>
+          <button class="dialog-apply prune-weight-apply" id="apply-prune-weight" type="button">Prune branches</button>
         </div>
       </footer>
     </dialog>
